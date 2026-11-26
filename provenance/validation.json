@@ -1,0 +1,29 @@
+{
+  "validated_on": "2026-11-21",
+  "snapshot_sha256": "cdb33d38a4cce204019b79305e8f51945b301543cd533eb3733af62d2e89cffd",
+  "checks": {
+    "gcc_15_2_release": {
+      "tests_passed": 7,
+      "tests_failed": 0,
+      "isolated_headers": 30
+    },
+    "clang_21_1_8_asan_ubsan": {
+      "tests_passed": 7,
+      "tests_failed": 0,
+      "isolated_headers": 30,
+      "leak_detection": false
+    },
+    "installed_consumer": "configured, built and ran using installed headers only",
+    "cuda_13_1_gcc_14": "compile-only passed; no GPU execution",
+    "multi_index_count_overflow": "compile-time rejection passed",
+    "local_source_hash_records": {
+      "checked": 30,
+      "mismatches": 0
+    }
+  },
+  "limitations": [
+    "No GPU runtime or performance validation.",
+    "LeakSanitizer disabled in sandbox/ptrace environment.",
+    "GCC optimized-template bounds and NVCC defaulted-constructor annotation warnings documented in docs/validation.md."
+  ]
+}

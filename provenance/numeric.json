@@ -1,0 +1,79 @@
+{
+  "component": "polynomial_quadrature_interpolation",
+  "extracted_on": "2026-11-21",
+  "sources": [
+    {
+      "source_url": "https://github.com/dmarce1/astrolib/blob/83ba31c46c63c754df45bac99ab05184bcbbadcc/math/Polynomial.hpp",
+      "source_repository": "https://github.com/dmarce1/astrolib",
+      "source_revision": "83ba31c46c63c754df45bac99ab05184bcbbadcc",
+      "source_path": "math/Polynomial.hpp",
+      "source_sha256": "03dd28d248b08f3d507b42a9734f0cb77edc2bf64dd532549f02105f03220dbc",
+      "adapted_file": "include/mathlib/polynomial.hpp",
+      "source_notice": "No per-file license notice present in source",
+      "retrieval": "GitHub connector fetch; pinned commit file content verified equal to default-branch content"
+    },
+    {
+      "source_url": "https://github.com/dmarce1/astrolib/blob/83ba31c46c63c754df45bac99ab05184bcbbadcc/math/Quadrature.hpp",
+      "source_repository": "https://github.com/dmarce1/astrolib",
+      "source_revision": "83ba31c46c63c754df45bac99ab05184bcbbadcc",
+      "source_path": "math/Quadrature.hpp",
+      "source_sha256": "57b2c0b9c0ae7ccc65342ceae1160c09cd6ec1b1e50b35c0f76f26fd615f95e0",
+      "adapted_file": "include/mathlib/polynomial.hpp; include/mathlib/quadrature.hpp",
+      "source_notice": "No per-file license notice present in source",
+      "retrieval": "GitHub connector fetch; pinned commit file content verified equal to default-branch content"
+    },
+    {
+      "source_url": "https://github.com/dmarce1/libeos/blob/615e845ddebbbcc1365f1406fca37fb36a9f8ac0/src/bicubic.cpp",
+      "source_repository": "https://github.com/dmarce1/libeos",
+      "source_revision": "615e845ddebbbcc1365f1406fca37fb36a9f8ac0",
+      "source_path": "src/bicubic.cpp",
+      "source_sha256": "89d6fd15acb1248ae923437bbfc7c39395c275f2b8d5bfb9b3d509869aabe20b",
+      "adapted_file": "include/mathlib/interpolation.hpp",
+      "source_notice": "Created May 9 2018; Author: dmarce1; attribution retained",
+      "retrieval": "GitHub connector fetch; pinned commit file content verified equal to default-branch content"
+    },
+    {
+      "source_url": "https://github.com/dmarce1/libeos/blob/615e845ddebbbcc1365f1406fca37fb36a9f8ac0/src/biquintic.cpp",
+      "source_repository": "https://github.com/dmarce1/libeos",
+      "source_revision": "615e845ddebbbcc1365f1406fca37fb36a9f8ac0",
+      "source_path": "src/biquintic.cpp",
+      "source_sha256": "1842ba29aa3c84b4611a49c1f8f236d7b22d38e7a4297061a1a752637fe0406b",
+      "adapted_file": "include/mathlib/interpolation.hpp",
+      "source_notice": "Created May 9 2018; Author: dmarce1; attribution retained",
+      "retrieval": "GitHub connector fetch; pinned commit file content verified equal to default-branch content"
+    },
+    {
+      "source_repository": "/home/dmarce1/workspace/neural-network-fun",
+      "source_revision": "9dfc707b5cfbb5634938147aacd1e1142c02ae00",
+      "source_path": "/home/dmarce1/workspace/neural-network-fun/quadrature.hpp",
+      "source_worktree_status": "clean",
+      "source_sha256": "e3823e58876d5ff23057c01ea59e3ae1a07e0c4420f3fb2455b667b468d5e04a",
+      "adapted_file": "include/mathlib/quadrature.hpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_repository": "/home/dmarce1/workspace/cosmictiger",
+      "source_revision": "62522bf3d9bdf7c77ceccef51226c3263fbb14a3",
+      "source_path": "/home/dmarce1/workspace/cosmictiger/cosmictiger/math/interpolation.hpp",
+      "source_worktree_status": "clean",
+      "source_sha256": "88684edf2564c9a319a1146bdc1c4aafc369b5a20d94178a24cdf3fe8efe48bf",
+      "adapted_file": "include/mathlib/interpolation.hpp",
+      "source_notice": "Copyright (C) 2021 Dominic C. Marcello; Boost Software License 1.0 notice retained"
+    }
+  ],
+  "adaptations": [
+    "Polynomial retains ascending-power fixed-capacity storage, Horner evaluation, convolution, long division, coordinate shift/scale and calculus algorithms. Removed Interval/physics Real/global numeric literal dependencies, added capacity/zero/index checks, retained exact small coefficients, corrected normalization of division remainder. Evaluation supports common Dual inputs via direct construction.",
+    "Legendre, physicists Hermite and generalized Laguerre polynomial recurrences retained from astrolib, with generic scalar and capacity.",
+    "Weighted Gaussian construction is a new long-double implicit-QL tridiagonal recurrence implementation; it replaces astrolib polynomial roots plus Vandermonde inverse. Hermite moments are sqrt(pi)*(2k)!/(4^k*k!), Laguerre moments Gamma(alpha+k+1). DG Gauss-Legendre is reexported, with its source recorded in dg.json. Lobatto root/weight construction uses canonical DG Legendre recurrence.",
+    "Adaptive Simpson retains priority-queue worst-error refinement, compensated sums, Richardson correction, sample reuse and failure checks; moved to mathlib, renamed adaptiveSimpson and made evaluation work limit configurable.",
+    "Interpolation retains local equispaced Lagrange/tensor-product mathematics; replaced rounded dense interpolation matrices by exact small cardinal-polynomial construction. Corrected derivative coefficient indexing and physical spacing powers from libeos, made endpoints inclusive, rejected invalid domains, removed random error probes, automatic table growth, abort/printing/file output.",
+    "LogCubicTable retains CosmicTiger log-coordinate interpolation, bounds sample count and physical domain, adds physical first/second derivatives using chain rule.",
+    "New standalone mathematical tests and documentation define accepted domains and limitations. Donor repositories were not modified."
+  ],
+  "validation": {
+    "standalone_command": "g++ -std=c++23 -O1 -Wall -Wextra -pedantic -Iinclude tests/numeric.cpp -o /tmp/mathlib_numeric_test && /tmp/mathlib_numeric_test",
+    "standalone_result": "passed",
+    "test_file": "tests/numeric.cpp",
+    "scope": "Polynomial identities/capacity/nonmonic remainder, complex coefficients; Gaussian moments float/double/long double; independent nonpolynomial quadrature oracles at up to 32 nodes; Simpson diagnostics and failures; tensor interpolation reproduction and physical derivatives through second mixed orders, boundaries, log chain rules and convergence. Root integration and sanitizer results recorded separately."
+  }
+}

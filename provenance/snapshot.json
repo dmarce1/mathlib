@@ -1,0 +1,235 @@
+{
+  "batch": 1,
+  "created_on": "2026-11-21",
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": ".clang-format",
+      "sha256": "3821d0eaca04979bd9bbda041714ea31e715d06bfc5def4e7c303848fba746c3"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "1c293ba51ba720786bbfb6132309d41e7d6153c0ca219648add3b743d7099bd5"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "sha256": "8423cd498f16a8580640bef2fb534c8b05e339b81987ed3b6ac0115677e62517"
+    },
+    {
+      "path": "NOTICE.md",
+      "sha256": "6027a6ebab8e4d0ac933ae043f0c676cc4206535e1815934da1db00ce0abba77"
+    },
+    {
+      "path": "README.md",
+      "sha256": "aea4ede387cbe1a64089da97564d8aa7e2f0a5120a26e7b0587bbf64891a4f56"
+    },
+    {
+      "path": "cmake/mathlibConfig.cmake.in",
+      "sha256": "2b2d5f8660cec7c0e52d9ef482bc3f6dcae4047ed407855b05df2679bf8063d9"
+    },
+    {
+      "path": "docs/algebra.md",
+      "sha256": "8db5dfc95c199c087003edc30d2a0cb435d372300051efc0c832e0e30f784fa8"
+    },
+    {
+      "path": "docs/autodiff.md",
+      "sha256": "1fce280e68f0da2c976a6f28881cc1057b2f194204725cedb53ad96857c1630f"
+    },
+    {
+      "path": "docs/combinatorics.md",
+      "sha256": "9558699b728eac23115dfe7ca8d049d21751bbfea6a789d5c05caa977bcfc644"
+    },
+    {
+      "path": "docs/dg.md",
+      "sha256": "4e4cb643e22101b64cf3732e0328e27c65e1d18623660a952ff3ad235acff796"
+    },
+    {
+      "path": "docs/numeric.md",
+      "sha256": "9d6f78810a1330bd791b665dd958b65eb04c881139a4a7e437d9251e8f48a23b"
+    },
+    {
+      "path": "docs/validation.md",
+      "sha256": "2168f0f1303c6121720e526fb4b833f27ebc8fd7855cb87f547aa793267cf409"
+    },
+    {
+      "path": "examples/first_batch.cpp",
+      "sha256": "b52e9e28ef05db2e6406ac97358dae899ffd6e70e3537dfc4a02ab14851add30"
+    },
+    {
+      "path": "include/mathlib/autodiff.hpp",
+      "sha256": "267ec5d218885df159a7da36fbe89faf3387b2276ee6ceb6f3b8ca786c917e63"
+    },
+    {
+      "path": "include/mathlib/combinatorics.hpp",
+      "sha256": "2bccc71b2ad67818951eace8de5a14c08cf6aad6f36f81e38dd22232c35ddcdf"
+    },
+    {
+      "path": "include/mathlib/dg/batch_view.hpp",
+      "sha256": "5820b978a19315afc45227083340096300a7e92a3b664ce662f87121f4054f06"
+    },
+    {
+      "path": "include/mathlib/dg/compensatedSum.hpp",
+      "sha256": "3c14da5c47e54249756f77d971f75676e23b51d9a4dd94dcf17eb7a3119559e7"
+    },
+    {
+      "path": "include/mathlib/dg/compiler.hpp",
+      "sha256": "e2e360327b794407b4ca078173297075471ec6ae0d89e05e91623abf49f1a006"
+    },
+    {
+      "path": "include/mathlib/dg/detail/simdAlgorithms.hpp",
+      "sha256": "9ab4fc7f87441027e7655c53b685ca8fb603e001b38b063d718c33586b21f4b0"
+    },
+    {
+      "path": "include/mathlib/dg/detail/simdBase.hpp",
+      "sha256": "df5f3f942b0b04fb71151add7fef526262b7fd9e6c6c61a520b3f77cfe6fc127"
+    },
+    {
+      "path": "include/mathlib/dg/detail/simdX86.hpp",
+      "sha256": "d8b891e8d28b68c434b71b50bde0e1c48d60f80aa28c31ccea5c6b4d8a8d452e"
+    },
+    {
+      "path": "include/mathlib/dg/faaDiBruno.hpp",
+      "sha256": "14cfd68cdc27bbac95d3db465228c2e06d626778ea94a35dd8492c3a90aa02e4"
+    },
+    {
+      "path": "include/mathlib/dg/legendre.hpp",
+      "sha256": "6aa88792047538c1a8c476d660e2aa05da91324761e01f1b53b0454278443bf9"
+    },
+    {
+      "path": "include/mathlib/dg/modalBasis.hpp",
+      "sha256": "9631045e2425c6c84617bf15c705450a9f653a4539a6fdfc32e4db897c383406"
+    },
+    {
+      "path": "include/mathlib/dg/modalIndex.hpp",
+      "sha256": "1fb0a0198c655a23a51f88bfb7d701b69fa7af1965bc34f86d40c3b5f081cda2"
+    },
+    {
+      "path": "include/mathlib/dg/modalOperators.hpp",
+      "sha256": "ef9fb65466e7470719e8d624bd3f7fcfdf3e28e763936555ac8c50be13890f12"
+    },
+    {
+      "path": "include/mathlib/dg/modalTransform.hpp",
+      "sha256": "57ea4afcc4d22d8c546d8b4e9b79464e320ea09de4b9c1b98f2474fa7bc2dba8"
+    },
+    {
+      "path": "include/mathlib/dg/quadrature.hpp",
+      "sha256": "50abda15358eadf9109d6a32d99fe5b493263a9fc56e7ede404ecb00237a1f74"
+    },
+    {
+      "path": "include/mathlib/dg/simdVector.hpp",
+      "sha256": "d5afb099766bf526710dde13b62b39b8ec23b37ecb9636a0308cb87aff2ed196"
+    },
+    {
+      "path": "include/mathlib/dg/timeDerivatives.hpp",
+      "sha256": "ff70927d48d1941a9c971375128e8ceb2e18a5bd69b187d2647b53940887eb85"
+    },
+    {
+      "path": "include/mathlib/dg/timeExpression.hpp",
+      "sha256": "732a38f67d3c195da7f546f9b9176b5179c62f05a034f3d14c81964b6a4bb5e2"
+    },
+    {
+      "path": "include/mathlib/dg.hpp",
+      "sha256": "96d3b780d321d8fc98e33b4a5db8ffc6a493b2d4ed87521a3a24c80f99da728a"
+    },
+    {
+      "path": "include/mathlib/dual.hpp",
+      "sha256": "1c113ef84cc6c178e7417b28c98e86c1220308a2173f8088c60b328b9c1f3208"
+    },
+    {
+      "path": "include/mathlib/eigen.hpp",
+      "sha256": "f839b50bf8376db1a360c2ddfea9e956f1ba947696c05844188ba91dc184b144"
+    },
+    {
+      "path": "include/mathlib/interpolation.hpp",
+      "sha256": "a28b3f3414f73c2a2c1f829cda32004aca69f211de8dd08e30652058ebf1905f"
+    },
+    {
+      "path": "include/mathlib/mathlib.hpp",
+      "sha256": "0ab487e6c0c8bcc6d775dbeb79137cfdfd1b40496378583d00edfc4280bacc8a"
+    },
+    {
+      "path": "include/mathlib/matrix.hpp",
+      "sha256": "c3032f999b411b30421257d69ac13e644503660800e97abe3e71da2f162ce41d"
+    },
+    {
+      "path": "include/mathlib/multi_index.hpp",
+      "sha256": "8225515d4557835cbd8d0f23a0586b1e0db983eb1f7bda66b952f02444a8e1f6"
+    },
+    {
+      "path": "include/mathlib/polynomial.hpp",
+      "sha256": "16cb347731e85314817cfc06bd73340e7929d812fe6efad42a2f06d742ca1a61"
+    },
+    {
+      "path": "include/mathlib/portability.hpp",
+      "sha256": "9362ddd0c461d873d6385455c493727892ad427e3827e7d85a2a1f48153bb071"
+    },
+    {
+      "path": "include/mathlib/quadrature.hpp",
+      "sha256": "d5bc6ac5beafff1eae3eefc8f608c2e289d1a0b2272c8962c41a3f1f4df865a3"
+    },
+    {
+      "path": "include/mathlib/scalar.hpp",
+      "sha256": "0cbe4e5a1e71b50763dd477e0cdfc8fdc1ee89569f967f665d34d19fdc7bbb19"
+    },
+    {
+      "path": "include/mathlib/vector.hpp",
+      "sha256": "fb996740327618d59cbf13362a3a2a85a529fe987f643671ff1af8b4d5f39773"
+    },
+    {
+      "path": "licenses/BOOST_1_0.txt",
+      "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+    },
+    {
+      "path": "provenance/README.md",
+      "sha256": "3ea1e46790a4922efeb32ecfe7ab943c02e8a99b995a38071ff0049ff74db660"
+    },
+    {
+      "path": "provenance/algebra.json",
+      "sha256": "9540c1dc6907152bfa3ed0740a01bf3c4ae24a26bb87de2a3b301548054458c4"
+    },
+    {
+      "path": "provenance/combinatorics.json",
+      "sha256": "282493e8a1a7cae708e6f5cfc03ef1cba5cd214356785f39870b3f659b404881"
+    },
+    {
+      "path": "provenance/dg.json",
+      "sha256": "b9b235a2a5cf8de750fc325fdd14dbcf34df6e408400476c21bb5a69c678a64f"
+    },
+    {
+      "path": "provenance/numeric.json",
+      "sha256": "bf05e38b6372354fce8a975ecbf4ba4ce60db12b0ab49537d943a7873101654b"
+    },
+    {
+      "path": "tests/algebra.cpp",
+      "sha256": "ea79b9af74961ea75ae18b178caa63f0dbb4c208b9ccfb97bf24507a6c4d0736"
+    },
+    {
+      "path": "tests/autodiff.cpp",
+      "sha256": "b1d9c5ac0e4524e95b94323e1848b7badebe90517303c18dc09a8910f6c34fd3"
+    },
+    {
+      "path": "tests/combinatorics.cpp",
+      "sha256": "016e7fe17efd9e5b9f720844477894c8efb9f40f24cc3b617fb5a4842d47908d"
+    },
+    {
+      "path": "tests/cuda_compile.cu",
+      "sha256": "9052a08b95977a34160d07361bffdd8b25482ece07fa86e9fa69c3f9c391086d"
+    },
+    {
+      "path": "tests/dg.cpp",
+      "sha256": "be1fa33e8bd2c86a6958d302b719f025fd3e6a780ca459c3c2daa9bcb5197824"
+    },
+    {
+      "path": "tests/integration.cpp",
+      "sha256": "1d1de7b69d04adfcbf291f3d4cadbb5109e7e7b838cbe6a17975896ea347626c"
+    },
+    {
+      "path": "tests/numeric.cpp",
+      "sha256": "8cd94b262a9bbbd46ebf82527a296ffbc90779cbec148d3050d9a5068390ff31"
+    },
+    {
+      "path": "tests/test_support.hpp",
+      "sha256": "ca98796db4d8fe05c26a0dbae136064614d94019ecfe8a97a8a2a1ecb39f9e88"
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "component": "algebra_and_autodiff",
+  "extracted_on": "2026-11-21",
+  "sources": [
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/math/scalar.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "85c512151169aea8300433811b7bf31b68cb13e1a464f6e112f71101896d7a98",
+      "adapted_file": "include/mathlib/scalar.hpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/math/vector.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "1bf6b130947a7ecafb5e6152209ce9d6123e032e632bc6df88047c6fe6224b2f",
+      "adapted_file": "include/mathlib/vector.hpp",
+      "source_notice": "Boost Software License 1.0 notice retained"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/math/matrix.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "444404f774240323a11af65aaa9b425b1a72b7519d90c405bd4b4b7c7adafee6",
+      "adapted_file": "include/mathlib/matrix.hpp",
+      "source_notice": "Boost Software License 1.0 notice retained"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/math/eigen.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "79d2b23f7af990daee9b7cce525705ff8c1df83869258510b953061edcefb7c1",
+      "adapted_file": "include/mathlib/eigen.hpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/math/dual.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "?? euler/math/dual.hpp",
+      "source_sha256": "b428a8ebb2084cace4f07d2a31a2239674d5323b907cc40d7209b6a4cb9b60e6",
+      "adapted_file": "include/mathlib/dual.hpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/euler/cuda_export.hpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "b522c5a39d2dbe0d161e7ec83cb3f42ef5103d49bd28a4df519b5f392417cef1",
+      "adapted_file": "include/mathlib/portability.hpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/tests/dual.cpp",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "?? tests/dual.cpp",
+      "source_sha256": "9b99ffc2064dfaed4295c54a7cb8f8a8b88bb15df5d90a907744665527e100b7",
+      "adapted_file": "tests/autodiff.cpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/tests/eigen.cu",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "clean",
+      "source_sha256": "b6d0e9609ff148e784c50f2b49ec1ad902277da6276293514f0806d4ba14bbf6",
+      "adapted_file": "tests/algebra.cpp",
+      "source_notice": "No per-file license notice present in source"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/euler/docs/dual.md",
+      "source_repository": "/home/dmarce1/workspace/euler",
+      "source_revision": "79902a12160b141be9d2e92db87e42269b8848e2",
+      "source_worktree_status": "?? docs/dual.md",
+      "source_sha256": "77392bd70f0b356e7c1a390a9b318bac6c9160a86b304473dd2e25af9a6afdf0",
+      "adapted_file": "docs/autodiff.md",
+      "source_notice": "No per-file license notice present in source"
+    }
+  ],
+  "conceptual_reference": {
+    "source_path": "/home/dmarce1/workspace/FMMGR/include/fmmgr/taylor.hpp",
+    "source_sha256": "798c5f1e5f6af0ab3d05c0d5436c38957fe98800dff80ea702edb8bacb69e2f9",
+    "source_revision": null,
+    "source_revision_note": "Source directory is not a Git checkout.",
+    "use": "Read derivative, translation, evaluation and truncation conventions; implementations generalized independently onto Dual."
+  },
+  "new_files": [
+    "include/mathlib/autodiff.hpp",
+    "docs/algebra.md"
+  ],
+  "adaptations": [
+    "Namespace math to mathlib; EULER macros to MATHLIB; standalone project includes; conditional host/device annotation.",
+    "AD-aware norm lookup; elementary exp/log/sin/cos recurrences; multiple-output seeding; finite polynomial utilities and explicit policy conversion.",
+    "CPU-only donor tests preserved and expanded.",
+    "Cross-storage Dual conversion normalizes in the common source/destination scalar type before narrowing; four float/double range regressions cover both directions."
+  ],
+  "limitations": [
+    "Small eigensystems limited to float/double and N<=10.",
+    "No GPU runtime execution validated.",
+    "No direct migration of old raw coefficient layouts; interchange through multi-index access."
+  ]
+}

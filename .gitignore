@@ -1,0 +1,12 @@
+/build*/
+/install*/
+/release/
+/.clangd
+/.cproject
+/.project
+/.settings/
+/CMakeUserPresets.json
+/mytest.cpp
+__pycache__/
+*.py[cod]
+*.o

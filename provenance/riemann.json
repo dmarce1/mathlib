@@ -1,0 +1,58 @@
+{
+  "component": "riemann",
+  "extracted_on": "2026-11-22",
+  "sources": [
+    {
+      "source_path": "/home/dmarce1/workspace/riemann/include/state.hpp",
+      "source_repository": "/home/dmarce1/workspace/riemann",
+      "source_revision": null,
+      "revision_note": "Donor directory has no Git metadata. SHA256 identifies the supplied working file.",
+      "source_sha256": "57113b0c34408b208caf35588acd796ac8b3178cd548ab45a21576fdffcaad5e",
+      "adapted_files": [
+        "include/mathlib/riemann/state.hpp"
+      ],
+      "source_notice": "Author: dmarce1; created Nov 21, 2026. No per-file or repository license notice found."
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/riemann/include/riemann.hpp",
+      "source_repository": "/home/dmarce1/workspace/riemann",
+      "source_revision": null,
+      "revision_note": "Donor directory has no Git metadata. SHA256 identifies the supplied working file.",
+      "source_sha256": "4c5845e8f10d68bcdcd9830a12bf74ead8d0a8769918cef01ab928d2933e9dd2",
+      "adapted_files": [
+        "include/mathlib/riemann/exact.hpp",
+        "include/mathlib/riemann/roe.hpp",
+        "include/mathlib/riemann/wave_speeds.hpp"
+      ],
+      "source_notice": "Author: dmarce1; created Nov 21, 2026. No per-file or repository license notice found."
+    }
+  ],
+  "new_files": [
+    "include/mathlib/riemann.hpp",
+    "include/mathlib/riemann/hll.hpp",
+    "include/mathlib/riemann/hllc.hpp",
+    "tests/riemann.cpp"
+  ],
+  "adaptations": [
+    "Isolate Euler states, wave estimates and exact/Roe fluxes in mathlib::riemann; keep the donor state fields and directional API.",
+    "Add runtime gamma argument with the donor default 5/3; callers use the same gamma for conversions and solvers.",
+    "Correct SymmetricRusanov left sound speed from cR to cL.",
+    "Validate dimensions, axes, gamma and finite positive input states before solving; guard unrepresentable Roe sound speed and exact star pressure.",
+    "Exclude unused DoubleValue helpers and matrix dependency.",
+    "Add HLL/HLLC fluxes with FullDavis default wave estimates and documented fallback behavior.",
+    "Reorder exact shock arithmetic and Roe specific enthalpy weighting to avoid unnecessary overflow/underflow under common density-pressure rescaling."
+  ],
+  "algorithm_reference": {
+    "title": "E. F. Toro, The HLLC Riemann Solver (2012 lecture)",
+    "url": "https://prague-sum.com/download/2012/Toro_2-HLLC-RiemannSolver.pdf",
+    "note": "HLL and HLLC equations implemented independently; no third-party source code copied."
+  },
+  "validation": {
+    "date": "2026-11-22",
+    "gcc_release": "GCC 15.2: complete build, 52 independent public headers, 16/16 CTest tests passed. Existing unchanged AD/vector instantiations emitted array-bounds warnings.",
+    "clang_sanitizers": "Clang 21.1.8, -O1 -g1, ASan/UBSan: Riemann test passed; leak detection disabled.",
+    "installed_consumer": "Separate CMake find_package consumer built and ran documentation example using installed headers.",
+    "numerical_scope": "float/double, 1D-3D all axes, analytic wave and vacuum cases, scale invariance, HLL/HLLC short conservative Sod evolution.",
+    "details": "docs/validation.md"
+  }
+}

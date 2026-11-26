@@ -1,0 +1,23 @@
+{
+  "component": "debug expectations",
+  "extracted_on": "2026-11-25",
+  "sources": [
+    {
+      "source_path": "octotiger/math/Debug.hpp",
+      "source_repository": "/home/dmarce1/workspace/octotiger",
+      "source_branch": "codex/ssp_paper_concise",
+      "source_revision": "64838b925c74bdd656f695289849af06b6568958",
+      "source_sha256": "417648cb90f52246e8b18b7eb53f4e2057510cb282a96905ccf08f4b6e2eeb2b",
+      "original_introduction": "796941fcad236ccb6f2a0864cb7e52f224755692",
+      "source_notice": "Author: dmarce1. OctoTiger repository LICENSE: Boost Software License 1.0.",
+      "adapted_files": ["include/mathlib/debug.hpp"]
+    }
+  ],
+  "adaptations": [
+    "Preserve all six macro names, inclusive range checks, debug return by value, and NDEBUG expansion to (v).",
+    "Replace reserved helper identifiers with mathlib::detail functions.",
+    "Replace OctoTiger Real literals with integer zero and printf/asprintf diagnostics with type-safe standard streams.",
+    "Retain caller file/line diagnostics and constexpr successful checks without unrelated FPE or Boost dependencies.",
+    "Preserve the cited branch's NaN behavior: sign/range checks reject NaN, while nonzero only rejects zero."
+  ]
+}

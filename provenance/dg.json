@@ -1,0 +1,137 @@
+{
+  "source_repository": "/home/dmarce1/workspace/DG",
+  "source_revision": null,
+  "source_revision_note": "Git metadata is not exposed to this execution sandbox; source file hashes identify the imported working-tree contents.",
+  "module": "mathlib::dg",
+  "adaptations": [
+    "Moved namespace dg to mathlib::dg and rewrote project include paths.",
+    "Prefixed compiler macros MATHLIB_DG_ to avoid collisions with original DG headers.",
+    "Applied standard/external/project include groups and trailing const.",
+    "Preserved target-detected optional SIMD and generic portable fallback; no architecture flags imposed.",
+    "Copied mathematical kernels and standalone ODE expression graph without hydro, runtime or output modules.",
+    "Replaced DG-local binomial and power count recurrences with checked canonical mathlib::binomial and mathlib::integerPower."
+  ],
+  "files": [
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/compiler.hpp",
+      "source_sha256": "af42a0d1f43892e25398c0a2cc0ab2afd82344be0a66c7cc22ba124f3b1c20f4",
+      "destination": "include/mathlib/dg/compiler.hpp",
+      "adaptations": [],
+      "destination_sha256": "e2e360327b794407b4ca078173297075471ec6ae0d89e05e91623abf49f1a006"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/legendre.hpp",
+      "source_sha256": "2fc8095c65b669043356ae97287dad1a507b719f4d2bd6e0320043aeaca56142",
+      "destination": "include/mathlib/dg/legendre.hpp",
+      "adaptations": [],
+      "destination_sha256": "6aa88792047538c1a8c476d660e2aa05da91324761e01f1b53b0454278443bf9"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/quadrature.hpp",
+      "source_sha256": "8634a6cd47480ae6c60b9fac3606dee21b6749c5c5befa5de68063721ff5a4f4",
+      "destination": "include/mathlib/dg/quadrature.hpp",
+      "adaptations": [],
+      "destination_sha256": "50abda15358eadf9109d6a32d99fe5b493263a9fc56e7ede404ecb00237a1f74"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/modalIndex.hpp",
+      "source_sha256": "5a44ed84110ff0ce0b3883717097858458f463bde04c510205b78504848e0838",
+      "destination": "include/mathlib/dg/modalIndex.hpp",
+      "adaptations": [],
+      "destination_sha256": "1fb0a0198c655a23a51f88bfb7d701b69fa7af1965bc34f86d40c3b5f081cda2"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/modalBasis.hpp",
+      "source_sha256": "44bbd87c77e8e91dbb001d30cbd3cda2157f36af5640cd9a9b73ba2193c58aa1",
+      "destination": "include/mathlib/dg/modalBasis.hpp",
+      "adaptations": [],
+      "destination_sha256": "9631045e2425c6c84617bf15c705450a9f653a4539a6fdfc32e4db897c383406"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/modalTransform.hpp",
+      "source_sha256": "48fd84cdc04135be33302820dcbc12c0c7edaa955669db34764a2bea9e91b427",
+      "destination": "include/mathlib/dg/modalTransform.hpp",
+      "adaptations": [],
+      "destination_sha256": "57ea4afcc4d22d8c546d8b4e9b79464e320ea09de4b9c1b98f2474fa7bc2dba8"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/modalOperators.hpp",
+      "source_sha256": "06bf89bb28afe544621dfe9671b4f381aedb83dc917f64346c5fddc4b466324f",
+      "destination": "include/mathlib/dg/modalOperators.hpp",
+      "adaptations": [],
+      "destination_sha256": "ef9fb65466e7470719e8d624bd3f7fcfdf3e28e763936555ac8c50be13890f12"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/simdVector.hpp",
+      "source_sha256": "b41c88e7525005e9dd2520b05400aea9831ab1d11278303712067aad35ae2481",
+      "destination": "include/mathlib/dg/simdVector.hpp",
+      "adaptations": [],
+      "destination_sha256": "d5afb099766bf526710dde13b62b39b8ec23b37ecb9636a0308cb87aff2ed196"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/compensatedSum.hpp",
+      "source_sha256": "8217e66ab225e58262b4e0818ff8918e1543a2405d6d7e129633e2bd50513485",
+      "destination": "include/mathlib/dg/compensatedSum.hpp",
+      "adaptations": [],
+      "destination_sha256": "3c14da5c47e54249756f77d971f75676e23b51d9a4dd94dcf17eb7a3119559e7"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/faaDiBruno.hpp",
+      "source_sha256": "32c0ea9aee217fa0d405d3acc0d8b0dd6d660caafa73f65e1e0285dc81098c00",
+      "destination": "include/mathlib/dg/faaDiBruno.hpp",
+      "adaptations": [],
+      "destination_sha256": "14cfd68cdc27bbac95d3db465228c2e06d626778ea94a35dd8492c3a90aa02e4"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/timeExpression.hpp",
+      "source_sha256": "c02275e93c9c0c0e278244f7f8d94d668e9a8eb6f0e7336a4849d8ff4ee71b29",
+      "destination": "include/mathlib/dg/timeExpression.hpp",
+      "adaptations": [],
+      "destination_sha256": "732a38f67d3c195da7f546f9b9176b5179c62f05a034f3d14c81964b6a4bb5e2"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/timeDerivatives.hpp",
+      "source_sha256": "6af8acba2ec5b3577e2e73f23b7e1d3eaa4deded2f37ddd016728b6314f6748f",
+      "destination": "include/mathlib/dg/timeDerivatives.hpp",
+      "adaptations": [],
+      "destination_sha256": "ff70927d48d1941a9c971375128e8ceb2e18a5bd69b187d2647b53940887eb85"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/detail/simdAlgorithms.hpp",
+      "source_sha256": "004d9d9b71306fb0a57f332534d722030b2d78f4636e29f923c6cad42e6385c7",
+      "destination": "include/mathlib/dg/detail/simdAlgorithms.hpp",
+      "adaptations": [],
+      "destination_sha256": "9ab4fc7f87441027e7655c53b685ca8fb603e001b38b063d718c33586b21f4b0"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/detail/simdBase.hpp",
+      "source_sha256": "7ecc04ce3d4fd95836328498c925b84ffd821245c846f915681bb64a68c92c12",
+      "destination": "include/mathlib/dg/detail/simdBase.hpp",
+      "adaptations": [],
+      "destination_sha256": "df5f3f942b0b04fb71151add7fef526262b7fd9e6c6c61a520b3f77cfe6fc127"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/detail/simdX86.hpp",
+      "source_sha256": "d78027d136363dc1341e8a1c28fc968bda235e6ecef4c0916264bf50c25b1baa",
+      "destination": "include/mathlib/dg/detail/simdX86.hpp",
+      "adaptations": [],
+      "destination_sha256": "d8b891e8d28b68c434b71b50bde0e1c48d60f80aa28c31ccea5c6b4d8a8d452e"
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/riemannBatch.hpp",
+      "source_sha256": "38f2f3cf09cc428a90441fb8701f7f213e41a4f90a386e7f983421595cb36e97",
+      "destination": "include/mathlib/dg/batch_view.hpp",
+      "adaptations": [
+        "Extracted generic checked batch view; omitted Riemann statistics, solver adapters and physics contracts."
+      ],
+      "destination_sha256": "5820b978a19315afc45227083340096300a7e92a3b664ce662f87121f4054f06"
+    }
+  ],
+  "validation": {
+    "compiler": "g++ -std=c++23 -O2 -Wall -Wextra -Wpedantic -Iinclude tests/dg.cpp",
+    "result": "passed",
+    "test_file": "tests/dg.cpp",
+    "scope": "CPU portable default backend, no forced architecture, no GPU execution",
+    "sanitizers": "Root integration suite owns sanitizer validation."
+  }
+}

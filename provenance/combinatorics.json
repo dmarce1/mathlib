@@ -1,0 +1,29 @@
+{
+  "module": "combinatorics_and_multi_index",
+  "extracted_on": "2026-11-21",
+  "sources": [
+    {
+      "source_path": "/home/dmarce1/workspace/DG/include/dg/modalIndex.hpp",
+      "source_sha256": "5a44ed84110ff0ce0b3883717097858458f463bde04c510205b78504848e0838",
+      "source_revision": null,
+      "source_revision_note": "Counting and enumeration algorithms read from local source snapshots; exact contents identified by SHA256."
+    },
+    {
+      "source_path": "/home/dmarce1/workspace/FMMGR/include/fmmgr/taylor.hpp",
+      "source_sha256": "798c5f1e5f6af0ab3d05c0d5436c38957fe98800dff80ea702edb8bacb69e2f9",
+      "source_revision": null,
+      "source_revision_note": "Counting and enumeration algorithms read from local source snapshots; exact contents identified by SHA256."
+    }
+  ],
+  "destination_files": [
+    "include/mathlib/combinatorics.hpp",
+    "include/mathlib/multi_index.hpp"
+  ],
+  "adaptations": [
+    "Generalized DG/FMMGR counting to checked size_t combinatorics; gcd cancellation avoids binomial intermediate overflow.",
+    "Implemented common std::array multi-indices with explicit lexicographic ordering compatible with DG, checked counts and rank bounds.",
+    "Added factorial, double factorial, multinomial, parity and checked integer power utilities; independently tested exact identities and overflow boundaries.",
+    "Dual preserves its bounded host/device indexing; callers bridge exponent vectors explicitly rather than assuming flat layout compatibility."
+  ],
+  "license_note": "No license notices present in these donor files; no blanket license assigned."
+}
