@@ -28,17 +28,16 @@ namespace detail {
     template <typename Real, int dimCount, WaveSpeedEstimate estimate>
     std::pair<Real, Real> hllWaveSpeeds(PrimitiveState<Real, dimCount> const& VL,
         PrimitiveState<Real, dimCount> const& VR, int dim, Real gamma) {
-        auto speeds = waveSpeedEstimate<Real, dimCount, estimate>(VL, VR, dim, gamma);
-        if (!(std::isfinite(speeds.first) && std::isfinite(speeds.second) &&
-                speeds.first < speeds.second)) {
-            speeds =
-                waveSpeedEstimate<Real, dimCount, WaveSpeedEstimate::FullDavis>(VL, VR, dim, gamma);
+        auto const speeds = waveSpeedEstimate<Real, dimCount, estimate>(VL, VR, dim, gamma);
+        if (std::isfinite(speeds.first) && std::isfinite(speeds.second) &&
+            speeds.first < speeds.second) {
+            return speeds;
         }
-        if (!(std::isfinite(speeds.first) && std::isfinite(speeds.second) &&
-                speeds.first < speeds.second)) {
+        if constexpr (estimate != WaveSpeedEstimate::FullDavis) {
+            return hllWaveSpeeds<Real, dimCount, WaveSpeedEstimate::FullDavis>(VL, VR, dim, gamma);
+        } else {
             throw std::runtime_error("HLL requires finite, distinct wave speeds");
         }
-        return speeds;
     }
 
     template <typename Real, int dimCount>
@@ -70,8 +69,7 @@ template <typename Real, int dimCount, WaveSpeedEstimate estimate = WaveSpeedEst
 FluxState<Real, dimCount> hllRiemann(ConservedState<Real, dimCount> const& UL,
     ConservedState<Real, dimCount> const& UR, int dim = 0,
     Real gamma = ConservedState<Real, dimCount>::ratioOfSpecificHeats()) {
-    detail::validateConserved(UL, dim, gamma);
-    detail::validateConserved(UR, dim, gamma);
+    detail::validateAxis<dimCount>(dim);
     PrimitiveState<Real, dimCount> const VL(UL, gamma);
     PrimitiveState<Real, dimCount> const VR(UR, gamma);
     auto const [sL, sR] = detail::hllWaveSpeeds<Real, dimCount, estimate>(VL, VR, dim, gamma);

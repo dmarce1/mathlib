@@ -13,8 +13,7 @@ template <typename Real, int dimCount, WaveSpeedEstimate estimate = WaveSpeedEst
 FluxState<Real, dimCount> hllcRiemann(ConservedState<Real, dimCount> const& UL,
     ConservedState<Real, dimCount> const& UR, int dim = 0,
     Real gamma = ConservedState<Real, dimCount>::ratioOfSpecificHeats()) {
-    detail::validateConserved(UL, dim, gamma);
-    detail::validateConserved(UR, dim, gamma);
+    detail::validateAxis<dimCount>(dim);
     PrimitiveState<Real, dimCount> const VL(UL, gamma);
     PrimitiveState<Real, dimCount> const VR(UR, gamma);
     auto const [sL, sR] = detail::hllWaveSpeeds<Real, dimCount, estimate>(VL, VR, dim, gamma);
@@ -34,7 +33,7 @@ FluxState<Real, dimCount> hllcRiemann(ConservedState<Real, dimCount> const& UL,
         return fallback();
     }
     Real const sStar = (VR.p - VL.p + qL * VL.u[dim] - qR * VR.u[dim]) / denominator;
-    if (!(std::isfinite(sStar) && sL < sStar && sStar < sR)) {
+    if (!(sL < sStar && sStar < sR)) {
         return fallback();
     }
     Real const pStarL = VL.p + qL * (sStar - VL.u[dim]);
@@ -52,13 +51,8 @@ FluxState<Real, dimCount> hllcRiemann(ConservedState<Real, dimCount> const& UL,
         return star;
     };
     auto const validStar = [](ConservedState<Real, dimCount> const& star) {
-        if (!(std::isfinite(star.ρ) && star.ρ > Real(0) && std::isfinite(star.E))) {
+        if (!(std::isfinite(star.ρ) && star.ρ > Real(0))) {
             return false;
-        }
-        for (int axis = 0; axis < dimCount; ++axis) {
-            if (!std::isfinite(star.S[axis])) {
-                return false;
-            }
         }
         Real const internalEnergy = star.E - Real(0.5) * star.S.dot(star.S / star.ρ);
         return std::isfinite(internalEnergy) && internalEnergy > Real(0);

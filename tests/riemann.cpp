@@ -314,6 +314,21 @@ void invalidInputAndWaveTests() {
         hllRiemann(incomingRightU, incomingLeftU, 0, gamma),
         "HLLC falls back to HLL for a nonphysical star pressure");
 
+    constexpr Real gammaTwo = Real(2);
+    Conserved const roeLeft(Primitive(Real(1), Vector(Real(-2), Real(0)), Real(8)), gammaTwo);
+    Conserved const roeRight(Primitive(Real(4), Vector(Real(1), Real(0)), Real(8)), gammaTwo);
+    fluxNear(hllcRiemann<Real, 2, WaveSpeedEstimate::Roe>(roeLeft, roeRight, 0, gammaTwo),
+        hllRiemann<Real, 2, WaveSpeedEstimate::Roe>(roeLeft, roeRight, 0, gammaTwo),
+        "Positive star pressure and negative star internal energy trigger HLL fallback");
+
+    // The right state has E = 16 rho, but its star-energy numerator is 64 rho.
+    Real const density = std::ldexp(Real(1), std::numeric_limits<Real>::max_exponent - 6);
+    Conserved const shearLeft(Primitive(density, Vector(Real(0)), Real(8) * density), gammaTwo);
+    Conserved const shearRight(
+        Primitive(density, Vector(Real(0), Real(4)), Real(8) * density), gammaTwo);
+    test::check(hllcRiemann(shearLeft, shearRight, 0, gammaTwo).E == Real(-16) * density,
+        "Overflow in the unselected star energy triggers the HLL shear flux");
+
     Conserved const defaultState(primitive);
     FluxState<Real, 2> const defaultFlux(primitive);
     fluxNear(exactRiemann(defaultState, defaultState), defaultFlux, "Default exact API");
