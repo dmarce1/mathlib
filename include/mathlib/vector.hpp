@@ -120,13 +120,14 @@ public:
     MATHLIB_HD constexpr T const* end() const {
         return data() + size();
     }
+#ifndef __CUDACC__
     /// Archive this record in the field order required by distributed transport.
-    template <class Archive>
-    void serialize(Archive& archive, unsigned) {
+    void serialize(auto& archive, unsigned) {
         for (int dim = 0; dim < size(); dim++) {
             archive& components_[dim];
         }
     }
+#endif
     /// Add another vector componentwise in place and return this vector.
     MATHLIB_HD constexpr Result& operator+=(Result const& other) {
         for (int dim = 0; dim < size(); dim++) {

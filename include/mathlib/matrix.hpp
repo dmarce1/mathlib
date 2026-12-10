@@ -178,6 +178,13 @@ public:
         }
         return result;
     }
+#ifndef __CUDACC__
+    void serialize(auto& archive, unsigned) {
+        for (int i = 0; i < rowCount; ++i) {
+            archive& rows_[i];
+        }
+    }
+#endif
     /// Add corresponding independent entries in place.
     template <FixedMatrix Other>
         requires(
