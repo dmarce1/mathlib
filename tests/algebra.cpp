@@ -495,6 +495,29 @@ void testAlgebra() {
     auto const gram = rectangle * mathlib::transpose(rectangle);
     require(gram(0, 0) == 14 && gram(0, 1) == 32 && gram(1, 1) == 77,
         "rectangular product and transpose");
+    constexpr Matrix<int, 2, 2> left{{1, -2}, {3, 4}};
+    constexpr Matrix<double, 2, 3> right{{1.5, 2, 0}, {-1, 0.5, 3}};
+    constexpr auto product = mathlib::kroneckerProduct(left, right);
+    static_assert(std::is_same_v<decltype(product), Matrix<double, 4, 6> const>);
+    constexpr Matrix<double, 4, 6> expectedProduct{
+        {1.5, 2, 0, -3, -4, 0}, {-1, 0.5, 3, 2, -1, -6},
+        {4.5, 6, 0, 6, 8, 0}, {-3, 1.5, 9, -4, 2, 12}};
+    constexpr mathlib::DiagonalMatrix<int, 2> diagonalFactor{2};
+    constexpr Matrix<int, 1, 2> tail{{3, -1}};
+    constexpr auto largerProduct = mathlib::kroneckerProduct(left, right, diagonalFactor, tail);
+    static_assert(std::is_same_v<decltype(largerProduct), Matrix<double, 8, 24> const>);
+    for (int i = 0; i < product.rows(); ++i) {
+        for (int j = 0; j < product.cols(); ++j) {
+            require(product(i, j) == expectedProduct(i, j), "binary Kronecker product");
+        }
+    }
+    for (int i = 0; i < largerProduct.rows(); ++i) {
+        for (int j = 0; j < largerProduct.cols(); ++j) {
+            auto const expectedEntry = expectedProduct(i / 2, j / 4)
+                * diagonalFactor(i % 2, (j / 2) % 2) * tail(0, j % 2);
+            require(largerProduct(i, j) == expectedEntry, "variadic Kronecker product");
+        }
+    }
     Matrix<double, 3> const matrix{{0, 2, 1}, {1, 1, 0}, {2, 0, 3}};
     Vector<double, 3> const expected{1, -2, 3};
     auto const rhs = matrix * expected;

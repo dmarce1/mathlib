@@ -619,6 +619,42 @@ MATHLIB_HD constexpr auto symmetricOuterProduct(Vector<T, dimensions, Derived> c
     }
     return result;
 }
+
+namespace detail {
+    /// Fill a Kronecker block using the scalar product from the preceding factors.
+    template <class Result, class Scale, FixedMatrix A, FixedMatrix... Rest>
+    MATHLIB_HD constexpr void fillKroneckerBlock(Result& result, int row, int col,
+        Scale const& scale, A const& a, Rest const&... rest) {
+        constexpr int blockRows = (1 * ... * Rest::rows());
+        constexpr int blockCols = (1 * ... * Rest::cols());
+        for (int i = 0; i < A::rows(); ++i) {
+            for (int j = 0; j < A::cols(); ++j) {
+                if constexpr (sizeof...(Rest) == 0) {
+                    result(row + i, col + j) = scale * a(i, j);
+                } else {
+                    fillKroneckerBlock(result, row + i * blockRows, col + j * blockCols,
+                        scale * a(i, j), rest...);
+                }
+            }
+        }
+    }
+} // namespace detail
+
+/// Form the dense Kronecker product of two or more matrices in argument order.
+template <FixedMatrix A, FixedMatrix B, FixedMatrix... Rest>
+MATHLIB_HD constexpr auto kroneckerProduct(A const& a, B const& b, Rest const&... rest) {
+    using T = decltype(((a(0, 0) * b(0, 0)) * ... * rest(0, 0)));
+    constexpr int blockRows = (B::rows() * ... * Rest::rows());
+    constexpr int blockCols = (B::cols() * ... * Rest::cols());
+    Matrix<T, A::rows() * blockRows, A::cols() * blockCols> result;
+    for (int i = 0; i < A::rows(); ++i) {
+        for (int j = 0; j < A::cols(); ++j) {
+            detail::fillKroneckerBlock(result, i * blockRows, j * blockCols, a(i, j), b, rest...);
+        }
+    }
+    return result;
+}
+
 /// Sum diagonal entries of a square matrix.
 template <FixedMatrix A>
     requires(A::rows() == A::cols())

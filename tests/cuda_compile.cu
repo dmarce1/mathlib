@@ -27,12 +27,13 @@ __global__ void mathlibCompileProbe(double *output) {
         mathlib::AutoExpandDegree::Tensor, mathlib::AutoExpandStorage::Taylor>>(differentiated);
     mathlib::Matrix<double, 2> const matrix{{2.0, 1.0}, {1.0, 2.0}};
     auto const inverse = mathlib::inverse(matrix);
+    auto const kronecker = mathlib::kroneckerProduct(matrix, inverse, jacobian);
     mathlib::Vector<double, 2> solution{0.0};
     auto const solveStatus = mathlib::trySolve(matrix, mathlib::Vector<double, 2>{1.0, 2.0}, solution);
     mathlib::EigenResult<double, 2> eigen;
     auto const eigenStatus = mathlib::tryEigen(matrix, eigen);
     output[0] = normalized.value + jacobian(0, 1).value + solution[0] + eigen.valuesReal[0]
-        + inverse(0, 0) + dualInverse(0, 0).value
+        + inverse(0, 0) + dualInverse(0, 0).value + kronecker(0, 0).value
         + dualSolution[0].value + static_cast<int>(dualSolveStatus)
         + static_cast<int>(solveStatus) + static_cast<int>(eigenStatus);
 }
