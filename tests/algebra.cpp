@@ -476,6 +476,60 @@ void suite(bool device) {
     check<Real, 3>(device, Problem::InvalidTolerance, "out-of-range tolerance", true);
 }
 
+template <class T>
+constexpr bool testLUDecomposition() {
+    using mathlib::LUDecomposition;
+    using mathlib::Matrix;
+    using mathlib::MatrixStatus;
+    using mathlib::Vector;
+    constexpr Matrix<T, 3> a{{0, 2, 4}, {2, T(0.5), 0}, {4, 0, 2}};
+    constexpr LUDecomposition lu(a);
+    auto const rows = lu.permutation();
+    if (lu.status() != MatrixStatus::Success || rows != Vector<int, 3>{2, 0, 1} || lu.parity() != 1) {
+        return false;
+    }
+    auto const lower = lu.lower();
+    auto const upper = lu.upper();
+    auto const product = lower * upper;
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            if (product(i, j) != a(rows[i], j) || lu.packed()(i, j) != (j < i ? lower(i, j) : upper(i, j)) ||
+                (i == j && lower(i, j) != 1) || (i < j && lower(i, j) != 0) || (i > j && upper(i, j) != 0)) {
+                return false;
+            }
+        }
+    }
+    constexpr Vector<T, 3> expected{1, 2, 3};
+    auto x = a * expected;
+    if (lu.trySolve(x, x) != MatrixStatus::Success || x != expected) {
+        return false;
+    }
+    constexpr Matrix<T, 3, 2> expectedMatrix{{1, -1}, {2, 3}, {3, 4}};
+    auto matrix = a * expectedMatrix;
+    if (lu.trySolve(matrix, matrix) != MatrixStatus::Success) {
+        return false;
+    }
+    for (int i = 0; i < 3; ++i) {
+        if (matrix[i] != expectedMatrix[i]) {
+            return false;
+        }
+    }
+    constexpr LUDecomposition odd(Matrix<T, 2>{{0, 1}, {1, 0}});
+    constexpr LUDecomposition singular(Matrix<T, 3>{});
+    constexpr LUDecomposition nonfinite{Matrix<T, 1>(std::numeric_limits<T>::infinity())};
+    constexpr LUDecomposition strict(a, mathlib::MatrixOptions<T>{.absolutePivotTolerance = T(4)});
+    auto invalidRhs = expected;
+    invalidRhs[0] = std::numeric_limits<T>::quiet_NaN();
+    return odd.status() == MatrixStatus::Success && odd.parity() == -1 &&
+        singular.trySolve(expected, x) == MatrixStatus::Singular &&
+        nonfinite.status() == MatrixStatus::NonFinite && strict.status() == MatrixStatus::Singular &&
+        lu.trySolve(invalidRhs, x) == MatrixStatus::NonFinite && x == expected;
+}
+
+static_assert(testLUDecomposition<float>());
+static_assert(testLUDecomposition<double>());
+static_assert(testLUDecomposition<long double>());
+
 void testAlgebra() {
     using mathlib::Matrix;
     using mathlib::MatrixStatus;

@@ -968,7 +968,7 @@ namespace detail {
     }
     /// Require every mathematical matrix entry to be finite.
     template <FixedMatrix A>
-    MATHLIB_HD bool allFinite(A const& a) {
+    MATHLIB_HD constexpr bool allFinite(A const& a) {
         for (int i = 0; i < A::rows(); ++i) {
             for (int j = 0; j < A::cols(); ++j) {
                 if (!matrixFinite(a(i, j))) {
@@ -1232,7 +1232,7 @@ namespace detail {
     /// Compute a partial-pivoted LU factorization, recording row swaps and rejecting
     /// small or nonfinite pivots.
     template <ScalarSquareMatrix A>
-    MATHLIB_HD MatrixStatus factorPivoted(A const& a,
+    MATHLIB_HD constexpr MatrixStatus factorPivoted(A const& a,
         PivotFactors<typename A::ValueType, A::rows()>& factors,
         MatrixOptions<typename A::ValueType> const& options,
         size_t* arithmeticOperations = nullptr) {
@@ -1295,13 +1295,12 @@ namespace detail {
         }
         return allFinite(lu) ? MatrixStatus::Success : MatrixStatus::NonFinite;
     }
-    /// Apply recorded row swaps and triangular solves to one or more right-hand sides;
-    /// report nonfinite results.
+    /// Apply recorded row swaps and triangular solves in place to one or more right-hand sides.
     template <class T, int dimensions, int rhsCount>
-    MATHLIB_HD MatrixStatus solveFactors(PivotFactors<T, dimensions> const& factors,
-        Matrix<T, dimensions, rhsCount> const& rhs, Matrix<T, dimensions, rhsCount>& result,
+    MATHLIB_HD constexpr MatrixStatus solveFactors(PivotFactors<T, dimensions> const& factors,
+        Matrix<T, dimensions, rhsCount>& result,
         size_t* arithmeticOperations = nullptr) {
-        if (!allFinite(rhs)) {
+        if (!allFinite(result)) {
             return MatrixStatus::NonFinite;
         }
         if (arithmeticOperations != nullptr) {
@@ -1309,7 +1308,6 @@ namespace detail {
             // when the identity right-hand sides contain mathematical zeros.
             *arithmeticOperations += size_t(rhsCount) * dimensions * (2 * dimensions - 1);
         }
-        result = rhs;
         for (int i = 0; i < dimensions; ++i) {
             if (factors.swaps[i] != i) {
                 auto const row = result[i];
@@ -1338,6 +1336,113 @@ namespace detail {
     }
 } // namespace detail
 
+/// Partial-pivoted factorization P*A=L*U for a square matrix with floating-point entries.
+template <class T, int dimensions>
+    requires(std::is_floating_point_v<T>)
+class LUDecomposition {
+    detail::PivotFactors<T, dimensions> factors_;
+    MatrixStatus status_;
+
+public:
+    /// Factor the matrix with the pivot threshold controlled by options.
+    template <ScalarSquareMatrix A>
+        requires(A::rows() == dimensions && std::is_same_v<typename A::ValueType, T>)
+    MATHLIB_HD constexpr explicit LUDecomposition(A const& a, MatrixOptions<T> const& options = {})
+        : status_(detail::factorPivoted(a, factors_, options)) {}
+
+    /// Report whether the factors are valid for inspection and solves.
+    MATHLIB_HD constexpr MatrixStatus status() const {
+        return status_;
+    }
+
+    /// After success, access U on and above the diagonal and L strictly below it.
+    MATHLIB_HD constexpr Matrix<T, dimensions> const& packed() const {
+        return factors_.lu;
+    }
+
+    /// After success, extract the unit lower-triangular factor.
+    MATHLIB_HD constexpr Matrix<T, dimensions> lower() const {
+        Matrix<T, dimensions> result;
+        for (int i = 0; i < dimensions; ++i) {
+            result(i, i) = T(1);
+            for (int j = 0; j < i; ++j) {
+                result(i, j) = factors_.lu(i, j);
+            }
+        }
+        return result;
+    }
+
+    /// After success, extract the upper-triangular factor.
+    MATHLIB_HD constexpr Matrix<T, dimensions> upper() const {
+        Matrix<T, dimensions> result;
+        for (int i = 0; i < dimensions; ++i) {
+            for (int j = i; j < dimensions; ++j) {
+                result(i, j) = factors_.lu(i, j);
+            }
+        }
+        return result;
+    }
+
+    /// After success, return the original input row for each row of L*U.
+    MATHLIB_HD constexpr Vector<int, dimensions> permutation() const {
+        Vector<int, dimensions> result;
+        for (int i = 0; i < dimensions; ++i) {
+            result[i] = i;
+        }
+        for (int i = 0; i < dimensions; ++i) {
+            int const pivot = factors_.swaps[i];
+            int const row = result[i];
+            result[i] = result[pivot];
+            result[pivot] = row;
+        }
+        return result;
+    }
+
+    /// After success, return +1 for an even row permutation and -1 for an odd one.
+    MATHLIB_HD constexpr int parity() const {
+        return factors_.parity;
+    }
+
+    /// Solve for multiple right-hand sides, updating out only on success.
+    template <int rhsCount>
+    MATHLIB_HD constexpr MatrixStatus trySolve(Matrix<T, dimensions, rhsCount> const& rhs,
+        Matrix<T, dimensions, rhsCount>& out) const {
+        if (status_ != MatrixStatus::Success) {
+            return status_;
+        }
+        auto result = rhs;
+        auto const status = detail::solveFactors(factors_, result);
+        if (status == MatrixStatus::Success) {
+            out = result;
+        }
+        return status;
+    }
+
+    /// Solve for a vector right-hand side, updating out only on success.
+    template <class Derived, class OutDerived>
+    MATHLIB_HD constexpr MatrixStatus trySolve(Vector<T, dimensions, Derived> const& rhs,
+        Vector<T, dimensions, OutDerived>& out) const {
+        if (status_ != MatrixStatus::Success) {
+            return status_;
+        }
+        Matrix<T, dimensions, 1> result;
+        for (int i = 0; i < dimensions; ++i) {
+            result(i, 0) = rhs[i];
+        }
+        auto const status = detail::solveFactors(factors_, result);
+        if (status == MatrixStatus::Success) {
+            for (int i = 0; i < dimensions; ++i) {
+                out[i] = result(i, 0);
+            }
+        }
+        return status;
+    }
+};
+
+template <ScalarSquareMatrix A>
+LUDecomposition(A const&, MatrixOptions<typename A::ValueType> const& = {})
+    -> LUDecomposition<typename A::ValueType, A::rows()>;
+
 /// Solve through pivoted LU, using direct division for diagonal matrices; update output
 /// only on success.
 template <ScalarSquareMatrix A, int rhsCount>
@@ -1347,19 +1452,9 @@ MATHLIB_HD MatrixStatus trySolvePivoted(A const& a,
     MatrixOptions<typename A::ValueType> const& options = {}) {
     if constexpr (detail::Traits<A>::kDiagonal) {
         return trySolveExplicit(a, rhs, out, options);
+    } else {
+        return LUDecomposition(a, options).trySolve(rhs, out);
     }
-    using T = typename A::ValueType;
-    detail::PivotFactors<T, A::rows()> factors;
-    auto status = detail::factorPivoted(a, factors, options);
-    if (status != MatrixStatus::Success) {
-        return status;
-    }
-    Matrix<T, A::rows(), rhsCount> result;
-    status = detail::solveFactors(factors, rhs, result);
-    if (status == MatrixStatus::Success) {
-        out = result;
-    }
-    return status;
 }
 /// Solve against identity columns through pivoted LU, projecting both triangles for
 /// symmetric output.
@@ -1383,9 +1478,8 @@ MATHLIB_HD MatrixStatus tryInversePivoted(A const& a, Out& out,
     if (status != MatrixStatus::Success) {
         return status;
     }
-    Matrix<T, A::rows()> const identity(identityMatrix<T, A::rows()>());
-    Matrix<T, A::rows()> result;
-    status = detail::solveFactors(factors, identity, result, arithmeticOperations);
+    Matrix<T, A::rows()> result(identityMatrix<T, A::rows()>());
+    status = detail::solveFactors(factors, result, arithmeticOperations);
     if (status == MatrixStatus::Success) {
         if constexpr (detail::Traits<Out>::kSymmetric && !detail::Traits<Out>::kDiagonal) {
             // Each independently solved column has its own rounding error.

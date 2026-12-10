@@ -49,6 +49,23 @@ floating-point scalar types. Including `mathlib/autodiff.hpp` additionally
 provides [AutoExpand-valued explicit solves](autodiff.md#linear-solves-with-dual-entries),
 including matrices and right-hand sides of different polynomial orders.
 
+Use `LUDecomposition` to inspect the factors of a square floating-point matrix
+or reuse them for several solves. Construction, factor access, and solves are
+`constexpr`. On `Success`, `lower()` and `upper()` give the factors of
+`P * A = L * U`, `permutation()[i]` gives the original row represented by row
+`i` of `L * U`, and `parity()` gives the sign of `P`. `packed()` gives read-only
+access to the shared storage, with the unit diagonal of `L` implicit. The
+decomposition's `trySolve` accepts a vector or a matrix of right-hand sides and
+writes the solution only on success.
+
+```cpp
+constexpr mathlib::Matrix<double, 2> coefficients{{0, 2}, {1, 1}};
+constexpr mathlib::LUDecomposition lu(coefficients);
+static_assert(lu.status() == mathlib::MatrixStatus::Success);
+mathlib::Vector<double, 2> solution;
+auto const luStatus = lu.trySolve(mathlib::Vector<double, 2>{4, 3}, solution);
+```
+
 `inverse(a,options={})` returns a dense `Matrix` directly, including for symmetric
 or diagonal input. It uses the same automatic explicit/LU dispatch and tolerance
 rules as `tryInverse`. If the matrix is judged singular, input/options are
