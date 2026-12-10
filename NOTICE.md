@@ -43,3 +43,10 @@ executables instead of a bundled testing framework.
 that source under the Boost Software License 1.0, retained in
 [licenses/BOOST_1_0.txt](licenses/BOOST_1_0.txt). The source revision and adaptations
 are recorded in [provenance/debug.json](provenance/debug.json).
+
+`include/mathlib/constexpr_expression.hpp` imports the standalone C++20
+adaptation of CosmicTiger's spherical FMM expression optimizer from December
+8, 2026. It retains Dominic C. Marcello's 2026 copyright and the Boost Software
+License 1.0. The CosmicTiger donor revision is
+`33bb7063519bd33c4ec6e0207e472ec7cd232e05`. The standalone source header's
+SHA-256 is `0c6999f555ddaebb344c7d08895351924c97a8ca40fc2116c9ac2c18945e9491`.

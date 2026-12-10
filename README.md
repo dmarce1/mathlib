@@ -10,6 +10,7 @@ This is the first extraction batch. The original projects remain unchanged.
 | Algebra | Fixed vectors; dense rectangular, symmetric and diagonal matrices; products, norms, determinant, inverse, pivoted solves; small real eigensystems with complex spectra | [Algebra](docs/algebra.md) |
 | Combinatorics | Checked factorials, binomial/multinomial coefficients, powers, multi-index enumeration and rank/unrank | [Combinatorics](docs/combinatorics.md) |
 | Automatic differentiation | Euler's arbitrary-order multivariate `AutoExpand`; total/tensor degree; raw derivatives/Taylor coefficients; multiple outputs; elementary functions; polynomial evaluation, translation, differentiation and conversion | [AD](docs/autodiff.md) |
+| Compile-time expressions | Rational constant folding, common subexpression elimination, multi-output plans and fused multiply-add | [Compile-time expressions](#compile-time-expressions) |
 | Polynomials and quadrature | Polynomial algebra/calculus and orthogonal polynomials; Gauss-Legendre, Lobatto, Hermite and generalized Laguerre rules; adaptive Simpson integration | [Numerics](docs/numeric.md) |
 | Fermi–Dirac integrals | Relativistic integrals of orders 1/2, 3/2, 5/2 and 7/2, evaluated together with error estimates | [Fermi–Dirac](docs/fermi_dirac.md) |
 | Electron–positron gas | Ideal Fermi-gas number densities, energy densities and pressures in CGS; Newton–Raphson chemical potential from net electron density and temperature | [Electron–positron gas](docs/physics/electron_positron.md) |
@@ -24,8 +25,8 @@ There are no mandatory external dependencies, CUDA runtime requirements, or
 forced architecture/optimization flags. Include individual headers or
 `<mathlib/mathlib.hpp>`. Physics headers live under `<mathlib/physics/...>`;
 `<mathlib/physics.hpp>` includes the complete physics module. Its tests, examples,
-and documentation also have `physics/` subdirectories. Public namespaces remain
-`mathlib`, `mathlib::dg` and `mathlib::riemann`.
+and documentation also have `physics/` subdirectories. Public namespaces include
+`mathlib`, `mathlib::ctexpr`, `mathlib::dg` and `mathlib::riemann`.
 
 ## Build and use
 
@@ -82,6 +83,26 @@ derivative storage. Every dependent output carries its own jet. Arbitrary order
 means a compile-time order rather than a hard-coded first/second derivative
 limit; coefficient count, compile time, memory and floating-point range still
 bound practical orders.
+
+## Compile-time expressions
+
+```cpp
+#include <array>
+
+#include <mathlib/constexpr_expression.hpp>
+
+constexpr auto evaluate = mathlib::ctexpr::compile<4>([](auto x, auto y, auto z, auto w) {
+    return std::array{(x + y) * z, (y + x) * w};
+});
+static_assert(evaluate.operationCount == 3);
+static_assert(evaluate(2.0, 3.0, 4.0, -2.0) == std::array{20.0, -10.0});
+```
+
+The standalone header supports C++20. Use integer literals or
+`mathlib::ctexpr::Rational{numerator, denominator}` for exact coefficients.
+The builder can return a single expression or an array of expressions that
+share one plan. Algebraic simplification can change floating-point results
+for NaNs, infinities and signed zeros. Fused multiply-add rounds once.
 
 ## Printing math objects
 

@@ -1,8 +1,10 @@
+// Umbrella header for Mathlib’s public modules.
 #pragma once
 
 #include <mathlib/adaptive_hermite.hpp>
 #include <mathlib/autodiff.hpp>
 #include <mathlib/combinatorics.hpp>
+#include <mathlib/constexpr_expression.hpp>
 #include <mathlib/debug.hpp>
 #include <mathlib/dg.hpp>
 #include <mathlib/eigen.hpp>

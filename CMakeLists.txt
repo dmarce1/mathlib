@@ -24,7 +24,7 @@ endif()
 
 if(MATHLIB_BUILD_TESTS)
     enable_testing()
-    foreach(source combinatorics algebra autodiff numeric dg dg_nodal integration format debug debug_release fermi_dirac hermite riemann
+    foreach(source combinatorics algebra autodiff constexpr_expression numeric dg dg_nodal integration format debug debug_release fermi_dirac hermite riemann
             physics/electron_positron adaptive_hermite physics/electron_positron_table
             physics/timmes_helmholtz physics/electron_positron_cold_bridge physics/periodic_table)
         get_filename_component(module "${source}" NAME)
