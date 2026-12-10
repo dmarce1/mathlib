@@ -60,6 +60,34 @@ top-level build; disable them with `MATHLIB_BUILD_TESTS`,
 `MATHLIB_BUILD_EXAMPLES`, and `MATHLIB_CHECK_HEADERS` when needed.
 `MATHLIB_SANITIZERS=ON` enables ASan/UBSan on the test executables with GCC/Clang.
 
+## Arbitrary-precision floating point
+
+Enable `MATHLIB_ENABLE_MPFR=ON` when configuring mathlib to provide the
+`mathlib::mpfr` CMake target. This host-only target requires the GNU MPFR
+and GMP development packages and pkg-config. With an installed package, use
+`find_package(mathlib CONFIG REQUIRED COMPONENTS mpfr)`. Link your target
+to `mathlib::mpfr` and include the dedicated header.
+
+```cpp
+#include <mathlib/mpfr_float.hpp>
+
+using mathlib::MpfrFloat;
+MpfrFloat const one(1, 512);
+MpfrFloat const small("1e-100", 512);
+MpfrFloat const difference = (one + small) - one;
+```
+
+Precision is specified in bits and defaults to 1024. Decimal strings are
+parsed directly at the requested precision, and `toString()` returns a decimal
+representation that round-trips at that precision. Arithmetic rounds to
+nearest, with halfway cases rounded to even. Binary operations use the larger
+operand precision. Unary operations and compound assignments retain the
+operand or destination precision, respectively. Copy and move assignment
+adopt the source precision. Conversions to built-in floating-point types are
+explicit. The class is available for standalone host arithmetic. Algorithms
+whose templates require `std::floating_point` continue to accept built-in
+floating-point types.
+
 ## Differentiating several inputs and outputs
 
 ```cpp

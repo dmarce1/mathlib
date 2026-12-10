@@ -43,3 +43,8 @@ executables instead of a bundled testing framework.
 that source under the Boost Software License 1.0, retained in
 [licenses/BOOST_1_0.txt](licenses/BOOST_1_0.txt). The source revision and adaptations
 are recorded in [provenance/debug.json](provenance/debug.json).
+
+`include/mathlib/mpfr_float.hpp` adapts Dominic C. Marcello's `hiprec_real`
+from [simd/include/hiprec.hpp](https://github.com/dmarce1/simd/blob/dc85446d2a7de89c366c54abb6a024aed13eafc5/include/hiprec.hpp).
+The donor header identifies the author and contains no license notice.
+GNU MPFR and GMP are external dependencies of this optional component.
