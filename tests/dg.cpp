@@ -37,6 +37,39 @@ template <typename Exception, typename Function> void throws(Function const &fun
     check(caught, message);
 }
 
+constexpr bool quadraticBernsteinMatrix() {
+    std::array<double, 9> matrix{};
+    dg::legendreToBernsteinMatrix<double>(3, matrix);
+    return matrix == std::array<double, 9>{1, -1, 1, 1, 0, -2, 1, 1, 1};
+}
+static_assert(quadraticBernsteinMatrix());
+
+template <typename Scalar, size_t modes> void checkBernstein() {
+    std::array<Scalar, modes * modes> matrix{};
+    dg::legendreToBernsteinMatrix<Scalar>(modes, matrix);
+    auto const tolerance = 64 * std::numeric_limits<Scalar>::epsilon();
+    for (size_t k = 0; k < modes; ++k) {
+        std::array<long double, modes> controls{};
+        for (size_t j = 0; j < modes; ++j) {
+            controls[j] = matrix[j * modes + k];
+        }
+        check(controls.front() == (k % 2 == 0 ? 1 : -1) && controls.back() == 1, "Bernstein endpoints");
+        auto const [minimum, maximum] = std::minmax_element(controls.begin(), controls.end());
+        for (int sample = 0; sample <= 32; ++sample) {
+            long double const t = sample / 32.0L;
+            auto work = controls;
+            for (size_t n = modes - 1; n > 0; --n) {
+                for (size_t j = 0; j < n; ++j) {
+                    work[j] = std::lerp(work[j], work[j + 1], t);
+                }
+            }
+            auto const expected = dg::legendreValues<long double, modes>(2 * t - 1)[k];
+            near(work[0], expected, tolerance, "de Casteljau vs Legendre evaluation");
+            check(*minimum - tolerance <= expected && expected <= *maximum + tolerance, "Bernstein convex hull");
+        }
+    }
+}
+
 long double polynomial(int degree, long double x) {
     switch (degree) {
     case 0:
@@ -360,6 +393,16 @@ template <typename Scalar, dg::BasisKind space> void checkDimensions() {
 
 int main() {
     try {
+        dg::legendreToBernsteinMatrix<double>(0, {});
+        throws<std::invalid_argument>([] { dg::legendreToBernsteinMatrix<double>(2, {}); }, "Bernstein matrix extent");
+        throws<std::overflow_error>([] {
+            std::vector<float> matrix(141 * 141);
+            dg::legendreToBernsteinMatrix<float>(141, matrix);
+        }, "unrepresentable native Bernstein control");
+        checkBernstein<double, 1>();
+        checkBernstein<float, 4>();
+        checkBernstein<double, 7>();
+        checkBernstein<double, 12>();
         checkQuadrature<double, 1>();
         checkQuadrature<double, 2>();
         checkQuadrature<double, 5>();
