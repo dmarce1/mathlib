@@ -4,6 +4,7 @@
 #include "mathlib/dg/compensatedSum.hpp"
 #include "mathlib/dg/faaDiBruno.hpp"
 #include "mathlib/dg/legendre.hpp"
+#include "mathlib/dg/legendreBernstein.hpp"
 #include "mathlib/dg/modalBasis.hpp"
 #include "mathlib/dg/modalIndex.hpp"
 #include "mathlib/dg/modalOperators.hpp"

@@ -42,6 +42,24 @@ M_{\alpha\alpha}=\prod_d\frac{2}{2\alpha_d+1}.
 ordinary derivatives, including row zero. The differentiated recurrence remains
 valid at both endpoints, and derivatives above a polynomial's degree are zero.
 
+### Bernstein controls on one cell
+
+`legendreToBernsteinMatrix<Scalar>(modeCount, matrix)` fills a caller-owned
+square row-major array of exactly `modeCount * modeCount` elements. Given
+Legendre coefficients `a[k]`, the dot product of row `j` with `a` gives
+Bernstein control `b[j]` on the same cell, with `t = (x + 1)/2`.
+The first and last controls equal the two face traces. The Bernstein basis is
+nonnegative and sums to one, so the reconstructed scalar stays between the
+smallest and largest controls. Vector reconstructions lie in the convex hull of
+their control states. This gives DG limiters a sufficient whole-cell bound.
+
+The routine builds the signed binomial controls of each Legendre mode and
+elevates them to the common degree in place. Generate the matrix once per
+order and reuse it across cells and fields. At high degree the transformation
+is ill-conditioned and individual controls can be large. The routine reports
+overflow if a native control exceeds the floating-point range.
+[Farouki, *Legendre–Bernstein basis transformations* (2000)](https://doi.org/10.1016/S0377-0427(00)00376-9).
+
 ## Quadrature and transforms
 
 `gaussLegendre<Scalar, nodeCount>()` returns a cached const `QuadratureRule`
