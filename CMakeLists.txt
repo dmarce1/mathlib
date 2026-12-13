@@ -59,6 +59,44 @@ if(MATHLIB_BUILD_TESTS)
         add_test(NAME mathlib.${module} COMMAND mathlib_test_${module})
         set_tests_properties(mathlib.${module} PROPERTIES TIMEOUT 180)
     endforeach()
+
+    find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        file(GLOB_RECURSE fmm_generator_files CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/*.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/*.in"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/cartesian/generated_notice.txt")
+        set(fmm_generator "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_fmm.py")
+        foreach(layout IN ITEMS full_quadrupole trace_free)
+            set(fmm_dir "${CMAKE_CURRENT_BINARY_DIR}/fmm/${layout}")
+            set(fmm_args --degree 4 --plane-wave --no-format --output-dir "${fmm_dir}")
+            if(layout STREQUAL "trace_free")
+                list(APPEND fmm_args --no-quadrupole-trace)
+            endif()
+            set(fmm_outputs plane_wave.hpp cartesian_tracefree.hpp cartesian_tracefree_types.hpp
+                cartesian_tracefree_config.hpp operation_counts.json)
+            foreach(operator IN ITEMS geometry p2m p2l m2m m2p m2l l2l l2p l2l_warp
+                    ewald_common ewald_green ewald_m2l)
+                list(APPEND fmm_outputs "cartesian_tracefree/${operator}.hpp")
+            endforeach()
+            list(TRANSFORM fmm_outputs PREPEND "${fmm_dir}/")
+            add_custom_command(
+                OUTPUT "${fmm_dir}/generated.stamp"
+                BYPRODUCTS ${fmm_outputs}
+                COMMAND "${Python3_EXECUTABLE}" "${fmm_generator}" ${fmm_args}
+                COMMAND ${CMAKE_COMMAND} -E touch "${fmm_dir}/generated.stamp"
+                DEPENDS ${fmm_generator_files}
+                VERBATIM)
+            set(fmm_test mathlib_test_fmm_${layout})
+            add_executable(${fmm_test} tests/fmm_plane_wave.cpp tests/fmm_cartesian.cpp
+                "${fmm_dir}/generated.stamp")
+            target_include_directories(${fmm_test} PRIVATE "${fmm_dir}")
+            target_link_libraries(${fmm_test} PRIVATE mathlib::mathlib)
+            add_test(NAME mathlib.fmm_${layout} COMMAND ${fmm_test})
+            add_test(NAME mathlib.fmm_regenerate_${layout}
+                COMMAND "${Python3_EXECUTABLE}" "${fmm_generator}" ${fmm_args} --check)
+        endforeach()
+    endif()
 endif()
 
 if(MATHLIB_CHECK_HEADERS)
@@ -117,5 +155,7 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/mathlibConfigVersi
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/mathlib)
-install(FILES README.md NOTICE.md DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
+install(FILES README.md NOTICE.md .clang-format DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
 install(DIRECTORY licenses provenance docs DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
+install(DIRECTORY tools/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib/tools
+    PATTERN "__pycache__" EXCLUDE)
