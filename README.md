@@ -9,6 +9,7 @@ This is the first extraction batch. The original projects remain unchanged.
 | Debug expectations | Value-returning sign and inclusive-range checks with file/line diagnostics; disabled by `NDEBUG` | [Debug expectations](docs/debug.md) |
 | Algebra | Fixed vectors; dense rectangular, symmetric and diagonal matrices; products, norms, determinant, inverse, pivoted solves; small real eigensystems with complex spectra | [Algebra](docs/algebra.md) |
 | Combinatorics | Checked factorials, binomial/multinomial coefficients, powers, multi-index enumeration and rank/unrank | [Combinatorics](docs/combinatorics.md) |
+| FMM kernel generator | Cartesian particle and translation kernels, periodic Ewald operators, and directional plane-wave M2L for the free-space Laplace kernel | [Generating FMM kernels](docs/fmm.md) |
 | Automatic differentiation | Euler's arbitrary-order multivariate `AutoExpand`; total/tensor degree; raw derivatives/Taylor coefficients; multiple outputs; elementary functions; polynomial evaluation, translation, differentiation and conversion | [AD](docs/autodiff.md) |
 | Polynomials and quadrature | Polynomial algebra/calculus and orthogonal polynomials; Gauss-Legendre, Lobatto, Hermite and generalized Laguerre rules; adaptive Simpson integration | [Numerics](docs/numeric.md) |
 | Fermi–Dirac integrals | Relativistic integrals of orders 1/2, 3/2, 5/2 and 7/2, evaluated together with error estimates | [Fermi–Dirac](docs/fermi_dirac.md) |
@@ -24,8 +25,8 @@ There are no mandatory external dependencies, CUDA runtime requirements, or
 forced architecture/optimization flags. Include individual headers or
 `<mathlib/mathlib.hpp>`. Physics headers live under `<mathlib/physics/...>`;
 `<mathlib/physics.hpp>` includes the complete physics module. Its tests, examples,
-and documentation also have `physics/` subdirectories. Public namespaces remain
-`mathlib`, `mathlib::dg` and `mathlib::riemann`.
+and documentation also have `physics/` subdirectories. The optional FMM
+generator emits order-specific headers under `mathlib::fmm`.
 
 ## Build and use
 
@@ -191,7 +192,7 @@ fastest. AutoExpand retains Euler's ordering and differentiates raw derivatives 
 Taylor coefficients. Use exponent-based conversion rather than copying arrays.
 
 The first batch does not migrate applications to mathlib. General tensor
-containers, sparse/large eigensystems, FMM/spherical-harmonic kernels and other
+containers, sparse/large eigensystems, spherical-harmonic kernels and other
 inventory items remain for later batches. Current eigensystems accept real
 float/double matrices of dimensions 1–10. The extracted algebra and AD retain
 host/device annotations; the other modules are host APIs. See

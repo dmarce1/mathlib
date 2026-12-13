@@ -48,3 +48,12 @@ are recorded in [provenance/debug.json](provenance/debug.json).
 from [simd/include/hiprec.hpp](https://github.com/dmarce1/simd/blob/dc85446d2a7de89c366c54abb6a024aed13eafc5/include/hiprec.hpp).
 The donor header identifies the author and contains no license notice.
 GNU MPFR and GMP are external dependencies of this optional component.
+
+The Cartesian FMM code generator in `tools/generate_fmm.py`, `tools/cartesian/`
+and `tools/fmm/{constants,sources}.py` derives from Dominic C. Marcello's
+CosmicTiger revision `62522bf3d9bdf7c77ceccef51226c3263fbb14a3`. The donor
+identifies the earlier Cartesian generator revision in `dmarce1/experimental`
+as `7ba8f1829fdede7348a1418b7cb36c0e7a955302`. The imported code retains the
+Boost Software License 1.0 and the donor notice for generated kernels.
+[CosmicTiger source](https://github.com/dmarce1/cosmictiger/tree/62522bf3d9bdf7c77ceccef51226c3263fbb14a3/tools)
+· [License](licenses/BOOST_1_0.txt)
