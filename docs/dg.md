@@ -236,3 +236,15 @@ Gauss moments; Bell composition; and a coupled oscillator Taylor graph.
 
 The original local files and their SHA-256 hashes are recorded in
 `provenance/dg.json`. Source projects were read only during extraction.
+
+## Bernstein basis values
+
+`bernsteinValues(xi, output)` writes one row of Bernstein basis values for the
+DG coordinate `xi` on `[-1,1]`. For an output span of length `p+1`, entry
+`i` is $\binom{p}{i}t^i(1-t)^{p-i}$ with $t=(1+\xi)/2$.
+The degree recurrence uses the output span as its workspace and handles both
+endpoints directly. The fixed-order overload
+`bernsteinValues<Scalar, modeCount>(xi)` returns a `std::array` and supports
+constant evaluation. For instance, `bernsteinValues<double, 3>(0.0)`
+returns `{0.25, 0.5, 0.25}` for the three quadratic basis functions at the
+cell center.

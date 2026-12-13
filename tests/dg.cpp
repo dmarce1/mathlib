@@ -320,6 +320,37 @@ void checkDerivatives() {
     near(sum.value(), 1, 0, "compensated cancellation");
 }
 
+// Compare the degree recurrence with the defining Bernstein polynomials and verify
+// the reproduction of a linear field at interior points and both reference endpoints.
+template <typename Scalar, size_t modeCount> void checkBernsteinValues() {
+    constexpr size_t degree = modeCount - 1;
+    long double const tolerance = 8 * std::numeric_limits<Scalar>::epsilon();
+    for (Scalar xi : {Scalar(-1), std::nextafter(Scalar(-1), Scalar(0)), Scalar(-0.37), Scalar(0),
+                      Scalar(0.73), std::nextafter(Scalar(1), Scalar(0)), Scalar(1)}) {
+        auto const values = dg::bernsteinValues<Scalar, modeCount>(xi);
+        std::array<Scalar, modeCount + 2> storage;
+        storage.fill(Scalar(-7));
+        dg::bernsteinValues(xi, std::span{storage}.subspan(1, modeCount));
+        check(storage.front() == Scalar(-7) && storage.back() == Scalar(-7), "Bernstein respects output extent");
+        long double const t = (1.L + xi) * 0.5L;
+        long double const s = (1.L - xi) * 0.5L;
+        long double coefficient = 1;
+        long double sum = 0;
+        long double moment = 0;
+        for (size_t i = 0; i < modeCount; ++i) {
+            long double const expected = coefficient * std::pow(t, static_cast<int>(i)) *
+                std::pow(s, static_cast<int>(degree - i));
+            check(values[i] >= 0 && storage[i + 1] == values[i], "Bernstein caller-owned evaluation");
+            near(values[i], expected, tolerance, "Bernstein explicit polynomial");
+            sum += values[i];
+            moment += i * static_cast<long double>(values[i]);
+            coefficient *= static_cast<long double>(degree - i) / (i + 1);
+        }
+        near(sum, 1, tolerance, "Bernstein partition of unity");
+        near(moment, degree * t, tolerance, "Bernstein linear precision");
+    }
+}
+
 void checkErrorsAndEmpty() {
     static_assert(dg::modalSize<4, 0> == 1);
     static_assert(dg::modalSize<4, 3, dg::BasisKind::totalDegree> == 20);
@@ -374,6 +405,12 @@ int main() {
         checkLayouts<dg::BasisKind::tensorProduct>();
         checkDerivatives();
         checkErrorsAndEmpty();
+        static_assert(dg::bernsteinValues<double, 0>(0.).empty());
+        static_assert(dg::bernsteinValues<double, 3>(0.) == std::array{0.25, 0.5, 0.25});
+        checkBernsteinValues<float, 4>();
+        checkBernsteinValues<double, 1>();
+        checkBernsteinValues<double, 17>();
+        checkBernsteinValues<long double, 8>();
         std::cout << "DG extraction checks passed\n";
     } catch (std::exception const &error) {
         std::cerr << error.what() << '\n';

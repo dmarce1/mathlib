@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mathlib/dg/batch_view.hpp"
+#include "mathlib/dg/bernstein.hpp"
 #include "mathlib/dg/compensatedSum.hpp"
 #include "mathlib/dg/faaDiBruno.hpp"
 #include "mathlib/dg/legendre.hpp"
