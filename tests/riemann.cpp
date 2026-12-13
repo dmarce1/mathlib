@@ -81,6 +81,37 @@ void estimateTests(int axis, Real gamma) {
 }
 
 template <typename Real, int dimensions>
+void relativeEulerFluxTests() {
+    Real const gamma = Real(1.4);
+    Velocity<Real, dimensions> u, w;
+    for (int d = 0; d < dimensions; ++d) {
+        u[d] = Real(d + 1) / Real(2);
+        w[d] = Real(1 - d) / Real(3);
+    }
+    PrimitiveState<Real, dimensions> const v{Real(1.25), u, Real(0.5)};
+    for (int dim = 0; dim < dimensions; ++dim) {
+        FluxState<Real, dimensions> const lab(v, dim, gamma);
+        FluxState<Real, dimensions> const expected{lab.ρ, lab.S - lab.ρ * w,
+            lab.E - w.dot(lab.S) + Real(0.5) * lab.ρ * w.dot(w)};
+        fluxNear(relativeEulerFlux(v, w, dim, gamma), expected, "Shifted physical flux identity");
+        fluxNear(relativeEulerFlux(v, Velocity<Real, dimensions>(Real(0)), dim, gamma), lab,
+            "Zero reference velocity gives laboratory flux");
+
+        for (Real const boost : {Real(-1e10), Real(1e10)}) {
+            auto fast = v;
+            fast.u[dim] = boost;
+            Velocity<Real, dimensions> pressure(Real(0));
+            pressure[dim] = fast.p;
+            FluxState<Real, dimensions> const thermal{
+                fast.ρ * boost, pressure, boost * (fast.p / (gamma - Real(1)))};
+            fluxNear(relativeEulerFlux(fast, fast.u, dim, gamma), thermal,
+                "Uniform boost retains advected internal energy and pressure flux",
+                Real(2) * std::numeric_limits<Real>::epsilon());
+        }
+    }
+}
+
+template <typename Real, int dimensions>
 void stateAndConsistencyTests() {
     for (Real const gamma : {Real(1.4), Real(5) / Real(3)}) {
         Velocity<Real, dimensions> velocity(Real(0));
@@ -288,6 +319,14 @@ void invalidInputAndWaveTests() {
         reversed.second, speeds.second, tolerance<Real>(), "Rusanov is symmetric in the states");
     auto invalidPrimitive = primitive;
     invalidPrimitive.p = Real(-1);
+    test::throws<std::domain_error>([&] { relativeEulerFlux(invalidPrimitive, primitive.u); },
+        "Relative flux rejects negative pressure");
+    auto invalidFrame = primitive.u;
+    invalidFrame[1] = infinity;
+    test::throws<std::domain_error>([&] { relativeEulerFlux(primitive, invalidFrame); },
+        "Relative flux rejects a nonfinite transverse reference velocity");
+    test::throws<std::out_of_range>([&] { relativeEulerFlux(primitive, primitive.u, 2); },
+        "Relative flux rejects invalid axes");
     test::throws<std::domain_error>(
         [&] { waveSpeedEstimate(invalidPrimitive, primitive, 0, gamma); },
         "Wave estimates reject negative pressure");
@@ -452,6 +491,7 @@ void finiteVolumeSod(Solver solver) {
 
 template <typename Real, int dimensions>
 void dimensionTests() {
+    relativeEulerFluxTests<Real, dimensions>();
     stateAndConsistencyTests<Real, dimensions>();
     contactAndUpwindTests<Real, dimensions>();
     shockAndExactTests<Real, dimensions>();

@@ -2,7 +2,7 @@
 
 Include `<mathlib/riemann.hpp>` for the section, or an individual header under
 `<mathlib/riemann/>`: `state.hpp`, `wave_speeds.hpp`, `exact.hpp`, `roe.hpp`,
-`hll.hpp` or `hllc.hpp`. The main `<mathlib/mathlib.hpp>` header includes this
+`hll.hpp`, `hllc.hpp` or `relative_flux.hpp`. The main `<mathlib/mathlib.hpp>` header includes this
 section. All its public names live in `mathlib::riemann`.
 
 These are host functions for the Newtonian ideal-gas Euler equations. States
@@ -54,6 +54,27 @@ The donor's state arithmetic is retained: conserved states support `+=` and
 `-=`, fluxes support subtraction and right scalar multiplication, and
 `ConservedState(flux)` copies components for conservative updates. All three
 state types support stream output.
+
+### Physical flux in a local velocity frame
+
+`relativeEulerFlux(V, w, dim, gamma)` takes a positive ideal-gas primitive state
+and a finite reference velocity vector. It returns the flux of mass, relative
+momentum and relative total energy through a fixed face. With
+\(\boldsymbol d=\boldsymbol u-\boldsymbol w\) and \(I=p/(\gamma-1)\), it computes
+
+\[
+ F_\rho=\rho u_n,\qquad
+ F_{\boldsymbol m'}=F_\rho\boldsymbol d+p\boldsymbol e_n,\qquad
+ F_{E'}=u_n(I+\tfrac12\rho\lvert\boldsymbol d\rvert^2)+p d_n.
+\]
+
+These expressions follow by expanding \(F_{\boldsymbol m'}=F_{\boldsymbol m}-
+\boldsymbol w F_\rho\) and \(F_{E'}=F_E-\boldsymbol w\cdot F_{\boldsymbol m}+
+\tfrac12\lvert\boldsymbol w\rvert^2 F_\rho\). Using primitive pressure and velocity
+differences avoids subtracting large laboratory-frame energies. With
+\(\boldsymbol w=\boldsymbol u\), internal energy still crosses the face at speed \(u_n\).
+This routine evaluates a single physical state, including the supersonic upwind
+branch of HLLC. HLLC star and HLL intermediate fluxes require their own jump terms.
 
 ## Solvers
 
