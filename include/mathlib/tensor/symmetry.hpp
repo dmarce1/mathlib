@@ -141,17 +141,17 @@ namespace tensor_detail {
         return a + b * (-1);
     }
 
-    struct Delta {
-        char first, second;
-    };
-    template <size_t R, size_t N>
-    consteval auto operator*(Delta pair, Form<R, N> a) {
+    template <char... C>
+    struct Delta {};
+
+    template <char X, char Y, size_t R, size_t N>
+    consteval auto operator*(Delta<X, Y>, Form<R, N> a) {
         for (auto &t : a.terms) {
             if (t.used + 2 > R) {
                 throw "Too many deltas";
             }
-            t.deltas[t.used++] = pair.first;
-            t.deltas[t.used++] = pair.second;
+            t.deltas[t.used++] = X;
+            t.deltas[t.used++] = Y;
         }
         return a;
     }
@@ -533,12 +533,65 @@ struct TensorPrototype {
     }
 };
 
-namespace TensorIndices {
-    template <char X, char Y>
-    consteval auto delta(Index<X>, Index<Y>) {
-        return tensor_detail::Delta{X, Y};
+namespace tensor_detail {
+    template <size_t N>
+    constexpr int permutationSign(std::array<int, N> const &positions) {
+        int sign = 1;
+        for (size_t p = 0; p < N; ++p) {
+            if (unsigned(positions[p]) >= N) {
+                return 0;
+            }
+            for (size_t q = 0; q < p; ++q) {
+                if (positions[p] == positions[q]) {
+                    return 0;
+                }
+                if (positions[p] < positions[q]) {
+                    sign = -sign;
+                }
+            }
+        }
+        return sign;
     }
-}    // namespace TensorIndices
+
+    // The determinant of the equality matrix is the sign of the matching permutation.
+    template <class Coordinate, size_t N>
+    constexpr int deltaValue(
+        std::array<Coordinate, N> const &upper, std::array<Coordinate, N> const &lower) {
+        if constexpr (N == 1) {
+            return upper[0] == lower[0];
+        } else {
+            std::array<int, N> positions;
+            for (size_t p = 0; p < N; ++p) {
+                positions[p] = std::find(lower.begin(), lower.end(), upper[p]) - lower.begin();
+            }
+            return permutationSign(positions);
+        }
+    }
+}    // namespace tensor_detail
+
+/// Generalized Kronecker delta with determinant normalization.
+struct KroneckerDelta {
+    template <char... C>
+        requires(sizeof...(C) > 0 && sizeof...(C) % 2 == 0)
+    consteval auto operator()(TensorIndices::Index<C>...) const {
+        return tensor_detail::Delta<C...>{};
+    }
+
+    /// Numeric coordinates give the two lists in order, one list per half.
+    template <std::integral... T>
+        requires(sizeof...(T) > 0 && sizeof...(T) % 2 == 0)
+    constexpr int operator()(T... coordinates) const {
+        constexpr size_t n = sizeof...(T) / 2;
+        if (((coordinates < 0) || ...)) {
+            return 0;
+        }
+        std::array<std::uintmax_t, 2 * n> const idx{std::uintmax_t(coordinates)...};
+        std::array<std::uintmax_t, n> upper, lower;
+        std::copy_n(idx.begin(), n, upper.begin());
+        std::copy_n(idx.begin() + n, n, lower.begin());
+        return tensor_detail::deltaValue(upper, lower);
+    }
+};
 
 template <auto Spec, template <size_t, size_t> class Domain = tensor_detail::Full>
 struct TensorSymmetry {
@@ -572,6 +625,7 @@ struct TensorSymmetry {
 namespace tensor_detail {
     using namespace TensorIndices;
     inline constexpr TensorPrototype A{};
+    inline constexpr KroneckerDelta delta{};
     using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
     inline constexpr auto bianchi =
         A(I, J, K, L) - (A(I, J, K, L) + A(I, K, L, J) + A(I, L, J, K)) / 3;

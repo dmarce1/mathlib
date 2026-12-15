@@ -37,7 +37,8 @@ if(MATHLIB_BUILD_TESTS)
     set(test_sources combinatorics algebra autodiff numeric dg dg_nodal integration format debug debug_release fermi_dirac hermite riemann
             physics/electron_positron adaptive_hermite physics/electron_positron_table
             physics/timmes_helmholtz physics/electron_positron_cold_bridge physics/periodic_table
-            tensor/expressions tensor/symmetry tensor/curvature tensor/variance tensor/algebra)
+            tensor/expressions tensor/symmetry tensor/curvature tensor/variance tensor/algebra
+            tensor/symbols)
     if(MATHLIB_ENABLE_MPFR)
         list(APPEND test_sources mpfr_float)
     endif()

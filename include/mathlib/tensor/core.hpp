@@ -5,6 +5,7 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -100,6 +101,34 @@ namespace tensor_detail {
     template <int, typename... Tags, typename Handle>
     constexpr auto makeExpression(Handle &&, std::tuple<Tags...> = {});
 
+    template <char C>
+    using SymbolIndex = Directed<Index<C>>;
+
+    template <char... C>
+    concept DeltaLabels = valid<SymbolIndex<C>...>() &&
+        (2 * (size_t(Label<SymbolIndex<C>>::upper) + ...) == sizeof...(C));
+
+    template <int D, char... C>
+        requires DeltaLabels<C...>
+    constexpr auto bindDelta(Delta<C...>) {
+        return makeExpression<D, SymbolIndex<C>...>(
+            []<class... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                constexpr size_t n = sizeof...(C) / 2;
+                std::array<int, n> upper, lower;
+                size_t u = 0, l = 0;
+                auto append = [&]<class Tag>() {
+                    int const coordinate = std::get<Slot<Key<Tag>>>(idx);
+                    if constexpr (Label<Tag>::upper) {
+                        upper[u++] = coordinate;
+                    } else {
+                        lower[l++] = coordinate;
+                    }
+                };
+                (append.template operator()<SymbolIndex<C>>(), ...);
+                return deltaValue(upper, lower);
+            });
+    }
+
     template <int dimension_, typename Handle, typename... MyTags>
     struct Expression : Handle {
         using base_type = Handle;
@@ -171,6 +200,11 @@ namespace tensor_detail {
         constexpr Expression &operator=(
             Expression<dimension, OtherHandle, OtherTags...> const &other)
             requires(writable && same<MyTags...>(std::tuple<OtherTags...>{}));
+        template <char... C>
+            requires(writable && DeltaLabels<C...> && same<MyTags...>(free<SymbolIndex<C>...>()))
+        constexpr Expression &operator=(Delta<C...> symbol) {
+            return *this = bindDelta<dimension>(symbol);
+        }
         template <int, typename... Ts, typename H>
         friend constexpr auto makeExpression(H &&handle, std::tuple<Ts...>);
 
@@ -320,6 +354,72 @@ namespace tensor_detail {
                 std::tuple<Slot<Ts>...> const &idx) { return expr(idx) / scalar; });
     }
 
+    template <bool Left, char X, char Y, char... Rest, int D, class F, class... Tags>
+    constexpr auto deltaProduct(Delta<X, Y, Rest...> symbol, Expression<D, F, Tags...> expr) {
+        using A = SymbolIndex<X>;
+        using B = SymbolIndex<Y>;
+        if constexpr (sizeof...(Rest) == 0 && std::same_as<Key<A>, Key<B>>) {
+            return expr * D;
+        } else if constexpr (sizeof...(Rest) == 0 && (count<A, Tags...>() || count<B, Tags...>())) {
+            // Substitute the surviving coordinate. If both labels contract, one trace remains.
+            using From = std::conditional_t<count<A, Tags...>() != 0, A, B>;
+            using To = std::conditional_t<std::same_as<From, A>, B, A>;
+            auto read = [expr]<class... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                auto coordinate = [&]<class Tag>() {
+                    using Source = std::conditional_t<std::same_as<Key<Tag>, Key<From>>, To, Tag>;
+                    return Slot<Key<Tag>>(std::get<Slot<Key<Source>>>(idx));
+                };
+                return expr(std::tuple{coordinate.template operator()<Tags>()...});
+            };
+            constexpr auto remaining = free<From, Tags...>();
+            if constexpr (Left) {
+                return makeExpression<D>(
+                    std::move(read), std::tuple_cat(std::tuple<To>{}, remaining));
+            } else {
+                return makeExpression<D>(
+                    std::move(read), std::tuple_cat(remaining, std::tuple<To>{}));
+            }
+        } else if constexpr (Left) {
+            return bindDelta<D>(symbol) * expr;
+        } else {
+            return expr * bindDelta<D>(symbol);
+        }
+    }
+
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> &&
+            valid(std::tuple_cat(free<SymbolIndex<C>...>(), std::tuple<Tags...>{})))
+    constexpr auto operator*(Delta<C...> symbol, Expression<D, F, Tags...> expr) {
+        return deltaProduct<true>(symbol, expr);
+    }
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> &&
+            valid(std::tuple_cat(free<SymbolIndex<C>...>(), std::tuple<Tags...>{})))
+    constexpr auto operator*(Expression<D, F, Tags...> expr, Delta<C...> symbol) {
+        return deltaProduct<false>(symbol, expr);
+    }
+
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> && same<Tags...>(free<SymbolIndex<C>...>()))
+    constexpr auto operator+(Delta<C...> symbol, Expression<D, F, Tags...> expr) {
+        return bindDelta<D>(symbol) + expr;
+    }
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> && same<Tags...>(free<SymbolIndex<C>...>()))
+    constexpr auto operator+(Expression<D, F, Tags...> expr, Delta<C...> symbol) {
+        return expr + bindDelta<D>(symbol);
+    }
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> && same<Tags...>(free<SymbolIndex<C>...>()))
+    constexpr auto operator-(Delta<C...> symbol, Expression<D, F, Tags...> expr) {
+        return bindDelta<D>(symbol) - expr;
+    }
+    template <char... C, int D, class F, class... Tags>
+        requires(DeltaLabels<C...> && same<Tags...>(free<SymbolIndex<C>...>()))
+    constexpr auto operator-(Expression<D, F, Tags...> expr, Delta<C...> symbol) {
+        return expr - bindDelta<D>(symbol);
+    }
+
     template <class E, bool Project>
     struct Conversion {
         E source;
@@ -448,6 +548,31 @@ namespace tensor_detail {
     }
 }    // namespace tensor_detail
 
+/// Alternating symbol with positive orientation for (0, 1, ..., D-1).
+struct LevitaCita {
+    template <char... C>
+        requires(sizeof...(C) > 0 && tensor_detail::valid<tensor_detail::SymbolIndex<C>...>() &&
+            ((tensor_detail::Label<tensor_detail::SymbolIndex<C>>::upper && ...) ||
+                (!tensor_detail::Label<tensor_detail::SymbolIndex<C>>::upper && ...)))
+    constexpr auto operator()(TensorIndices::Index<C>...) const {
+        using namespace tensor_detail;
+        return makeExpression<sizeof...(C), SymbolIndex<C>...>(
+            []<class... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                return permutationSign(
+                    std::array{int(std::get<Slot<Key<SymbolIndex<C>>>>(idx))...});
+            });
+    }
+
+    template <std::integral... T>
+        requires(sizeof...(T) > 0)
+    constexpr int operator()(T... coordinates) const {
+        if (((std::uintmax_t(coordinates) >= sizeof...(T)) || ...)) {
+            return 0;
+        }
+        return tensor_detail::permutationSign(std::array{int(coordinates)...});
+    }
+};
+
 template <class E>
 constexpr auto assumeSymmetry(E expression) {
     return tensor_detail::Conversion<E, false>{expression};
@@ -559,6 +684,12 @@ public:
     constexpr Tensor(tensor_detail::Conversion<E, Project> const &input) {
         this->load(input);
     }
+    template <char... C>
+        requires(tensor_detail::DeltaLabels<C...> &&
+            decltype(tensor_detail::bindDelta<D>(
+                tensor_detail::Delta<C...>{}))::template matchesShape<Shape>)
+    constexpr Tensor(tensor_detail::Delta<C...> symbol)
+      : Tensor(tensor_detail::bindDelta<D>(symbol)) {}
     template <class E, bool Project>
         requires(!dense && E::dimension == D && E::template matchesShape<Shape> &&
             (!Project || !std::is_integral_v<S>) )

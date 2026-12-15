@@ -14,6 +14,7 @@ using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
 constexpr TensorPrototype A{};
+constexpr KroneckerDelta delta{};
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
 static_assert([] {
     TensorPrototype input;

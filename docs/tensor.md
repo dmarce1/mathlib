@@ -15,6 +15,7 @@ using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
 constexpr TensorPrototype A{};
+constexpr KroneckerDelta delta{};
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
 using Antisymmetric = TensorSymmetry<A(I, J) - A(J, I)>;
 using TraceFree = TensorSymmetry<A(I, J) - delta(I, J) * A(K, K) / 3>;
@@ -66,6 +67,52 @@ static_assert(varianceExample());
 ```
 
 Free labels retain their variance under permutation. For example, `transpose(J,i) = t(i,J)` requires an upper slot followed by a lower slot. The static member `shape.slots` gives the ordered variances of a typed tensor, while `valence.covariance` and `valence.contravariance` give their counts.
+
+## Kronecker delta and Levi-Civita symbol
+
+Declare your own names for the two stateless types. To migrate a symmetry
+rule that previously used `TensorIndices::delta`, declare
+`constexpr KroneckerDelta delta{};` as above.
+
+```cpp
+constexpr KroneckerDelta δ;
+constexpr LevitaCita ε;
+
+constexpr bool symbols() {
+    UpperVector a, b;
+    a[0] = 1;
+    b[1] = 1;
+    Mixed const identity = δ(i, J);
+    Tensor const copy = δ(I, j) * a(J);
+    Tensor const cross = ε(i, j, k) * a(J) * b(K);
+    Tensor const wedge = δ(I, J, k, l) * a(K) * b(L);
+    return identity[0, 0] == 1 && copy[0] == 1 && cross[2] == 1 &&
+        wedge[0, 1] == 1 && wedge[1, 0] == -1;
+}
+static_assert(symbols());
+```
+
+For Einstein expressions, give `δ` equally many upper and lower labels.
+The generalized delta is the determinant of the matrix of pairwise ordinary
+deltas, without a factorial divisor. Upper and lower labels each keep their
+order of appearance. Thus `δ(I, J, k, l)` is +1 on matching ordered pairs of
+distinct coordinates, −1 on reversed pairs and 0 otherwise. A single
+contraction with the ordinary delta substitutes the index directly.
+
+A delta takes its dimension from a tensor expression or the destination.
+For a standalone identity use a declared tensor type as above. For a trace
+use e.g. `Tensor<int, 4, 0> const trace = δ(I, i);`. Inside a symmetry rule
+the two arguments of `delta(I, J)` still name positions.
+
+`ε` takes its dimension from its argument count. Use all lower or all upper
+labels. Both give +1 on the ordered coordinates 0 through D−1, change sign
+on odd permutations and vanish at repeated coordinates. This is the
+alternating symbol. A metric volume tensor also needs determinant and
+signature factors.
+
+Integer arguments return individual components at compile time or runtime.
+For the generalized delta, the first half and second half give the two lists
+of coordinates. For example, `δ(0, 2, 2, 0)` and `ε(1, 0, 2)` both return −1.
 
 ## Conversions
 

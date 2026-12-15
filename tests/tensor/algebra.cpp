@@ -15,6 +15,7 @@ using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
 constexpr TensorPrototype A{};
+constexpr KroneckerDelta delta{};
 constexpr auto down = Covariant;
 constexpr auto up = Contravariant;
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
