@@ -1,0 +1,210 @@
+# Tensors
+
+Include `<mathlib/tensor.hpp>` for the C++23 host API. Link `mathlib::mathlib`
+when using CMake. The umbrella header `<mathlib/mathlib.hpp>` also includes
+tensors when the compiler supports multidimensional subscripts. For Einstein
+expressions and symmetry projections alone, `<mathlib/tensor/core.hpp>`
+avoids loading the matrix algorithms.
+
+The examples below share the following declarations.
+
+```cpp
+#include <mathlib/tensor.hpp>
+
+using namespace mathlib;
+using namespace mathlib::TensorIndices;
+
+using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
+using Antisymmetric = TensorSymmetry<A(I, J) - A(J, I)>;
+using TraceFree = TensorSymmetry<A(I, J) - delta(I, J) * A(K, K) / 3>;
+using STF = TensorSymmetry<(A(I, J) + A(J, I)) / 2 - delta(I, J) * A(K, K) / 3>;
+
+using Dense = Tensor<double, 3, 2>;
+using Quadrupole = Tensor<double, 3, 2, STF>;
+static_assert(sizeof(Quadrupole) == 5 * sizeof(double));
+
+constexpr bool example() {
+    Dense x;
+    x[0, 1] = 4;
+    x[2, 2] = 3;
+    Quadrupole const q = enforceSymmetry(x(I, J));
+    Dense y;
+    y(I, J) = q(I, K) * x(K, J);
+    return q[1, 0] == 2 && q[2, 2] == 2 && q(K, K) == 0 && y[2, 2] == 6;
+}
+static_assert(example());
+```
+
+## Index conventions
+
+Choose one index convention for each expression. Both use zero-based numeric coordinates and allow a fourth argument for symmetry.
+
+| Declaration | Interpretation | Contraction |
+|---|---|---|
+| `Tensor<double, 3, 2>` | Cartesian rank two | `x(i,i)` sums the diagonal. The labels `i` and `I` are distinct. |
+| `Tensor<double, 3, Variances{Covariant, Contravariant}>` | One lower slot followed by one upper slot | `x(i,I)` sums the diagonal. The labels `i` and `I` refer to the same coordinate. |
+
+The compiler checks each slot. For typed tensors lowercase means covariant and uppercase means contravariant, as in [SpECTRE's tensor index conventions](https://spectre-code.org/writing_tensorexpressions.html). Each letter may appear at most once in each case within a contraction. The compiler rejects same-variance contractions, sums with different free labels or variances, and products mixing Cartesian and typed free slots. Materializing with `Tensor result = ...` preserves the ordered variances of the free labels. Scalars have no slots.
+
+```cpp
+using UpperVector = Tensor<double, 3, Variances{Contravariant}>;
+using Covector = Tensor<double, 3, Variances{Covariant}>;
+using Mixed = Tensor<double, 3, Variances{Covariant, Contravariant}>;
+
+constexpr bool varianceExample() {
+    UpperVector v;
+    Covector a;
+    v[0] = 2;
+    a[0] = 3;
+    double const dot = a(i) * v(I);
+    Mixed t = a(i) * v(J);
+    t(i, J) = t(i, K) * t(k, J);
+    return dot == 6 && t(i, I) == 36;
+}
+static_assert(varianceExample());
+```
+
+Free labels retain their variance under permutation. For example, `transpose(J,i) = t(i,J)` requires an upper slot followed by a lower slot. The static member `shape.slots` gives the ordered variances of a typed tensor, while `valence.covariance` and `valence.contravariance` give their counts.
+
+## Conversions
+
+Direct construction copies components at the same coordinates. The element
+type and dimension must match. A vector becomes a rank-one tensor, a square
+matrix becomes rank two, and a `SymmetricMatrix` deduces a compact symmetric
+tensor. Type deduction chooses Cartesian slots. To give the slots variance,
+name the destination type. Exporting to a vector or matrix drops the variance.
+
+```cpp
+constexpr bool conversions() {
+    Vector<double, 3> const v{1, 3, 2};
+    Tensor cartesian(v);
+    UpperVector const u(v);
+    Vector<double, 3> const back(u);
+
+    Matrix<double, 3> const m{{2, 1, 0}, {1, 1, 0}, {0, 0, -4}};
+    Mixed const t(m);
+    Matrix<double, 3> const dense(t);
+    SymmetricMatrix<double, 3> const packed(m);
+    Tensor symmetric(packed);
+    SymmetricMatrix<double, 3> const copy(symmetric);
+    static_assert(decltype(symmetric)::size == 6);
+    return back[1] == cartesian[1] && dense(2, 2) == -4 && copy(0, 1) == 1;
+}
+static_assert(conversions());
+```
+
+Any rank-two tensor can expand to a dense `Matrix`. A full symmetric tensor
+can also convert directly to and from `SymmetricMatrix`. The two formats
+pack different triangles. If your input is a dense matrix, constructing
+`SymmetricMatrix` explicitly takes the lower triangle. To average both
+triangles instead, construct a dense tensor and apply `enforceSymmetry`.
+
+## Inverting a rank-two tensor
+
+For a tensor with ordered slots `(a, b)`, the inverse has slots
+`(dual(b), dual(a))`. The first slot indexes rows and the second indexes
+columns. The components are exactly those of the matrix inverse. For example,
+the inverse of `[[1, 2], [0, 1]]` is `[[1, -2], [0, 1]]`. This matches the
+[SpECTRE convention for rank-two inversion](https://spectre-code.org/group__TensorGroup.html).
+
+| Input slots | Inverse slots |
+| --- | --- |
+| Cartesian | Cartesian |
+| lower, lower | upper, upper |
+| upper, upper | lower, lower |
+| lower, upper | lower, upper |
+| upper, lower | upper, lower |
+
+`inverse(t)` preserves full symmetric storage, including scaled or
+normalized symmetry declarations. Other constraints give a dense inverse.
+For example, the diagonal matrix with entries `1, 1, -2` is trace-free,
+but its inverse has trace `3/2`.
+
+The overloads use [mathlib's matrix algorithms](algebra.md), including the
+small explicit formulas and pivoted LU fallback. They accept built-in
+floating-point elements, an optional policy template argument and
+`MatrixOptions`. Use `tryInverse(t, out, options, &operations)` for a
+`MatrixStatus` and an optional arithmetic count. The last two arguments
+are optional. Failure leaves `out` unchanged. The value-returning
+`inverse(t, options)` fills the result with quiet NaNs on failure.
+
+## Raising, lowering and traces
+
+A lower metric and its inverse each store six components in three dimensions.
+The following example lowers a vector, raises it again and computes a trace
+with an explicit inverse metric. It works for indefinite metrics.
+
+```cpp
+using Metric = Tensor<double, 3, Variances{Covariant, Covariant}, Symmetric>;
+using InverseMetric = Tensor<double, 3, Variances{Contravariant, Contravariant}, Symmetric>;
+
+UpperVector roundTrip(Metric const &g, UpperVector const &v) {
+    InverseMetric const h = inverse(g);
+    Covector const a = g(i, j) * v(J);
+    return h(I, J) * a(j);
+}
+
+Metric removeTrace(Metric const &g, InverseMetric const &h, Metric const &t) {
+    double const trace = h(I, J) * t(i, j);
+    return assumeSymmetry(t(i, j) - g(i, j) * (trace / 3));
+}
+```
+
+A mixed tensor admits a direct trace. A tensor with two lower slots requires an explicit inverse metric for a trace. The trace-free result above retains six stored components because the linear dependence is set by a runtime metric. The five-component `STF` and built-in `WeylSymmetry` use fixed Euclidean traces for same-variance slots.
+
+Inside a `TensorSymmetry` declaration the symbolic labels on `A` name positions. The same `A(I,J) + A(J,I)` specification works for two lower or two upper slots. It cannot exchange a lower slot with an upper one. Riemann and Weyl storage require all four slots to have the same variance. Raise a slot by contracting with the inverse metric to obtain a mixed dense tensor.
+
+An indexed assignment aligns labels, so `x(I,J) = x(J,I)` transposes safely. A newly materialized tensor takes its slot order from its expression. The expression `x(J,I)` alone renames the axes. Expressions reference their operands, so keep the operands alive until evaluation.
+
+## Declaring a symmetry
+
+`A` is a symbolic input. Its first term sets output label order, using the non-repeated slots followed by any free delta pairs. Start with the identity term to make that order explicit. Each term may permute slots or replace a trace by a pair of free indices using a Kronecker delta. Integer scaling and division produce exact rational coefficients at compile time.
+
+The declaration describes the **image** of a linear operator P. The compiler checks P² = cP for a common nonzero c and uses P/c for projection. This accepts unnormalized sums and differences, including Young symmetrizers. A zero image stores no scalar values.
+
+The symmetric sum has trace twice the input trace. Divide it by two before subtracting δᵢⱼ tr(A)/D, or double the trace subtraction as well. The example uses D = 3. An inconsistent factor fails at compile time when the tensor type is instantiated.
+
+| Type in three dimensions | Independent values |
+|---|---:|
+| Unrestricted matrix | 9 |
+| Trace-free matrix | 8 |
+| Symmetric | 6 |
+| Symmetric and trace-free | 5 |
+| Antisymmetric | 3 |
+| Fully symmetric rank three | 10 |
+| Rank-three Young shape (2,1) | 8 |
+
+Use `enforceSymmetry(expr)` to project arbitrary input. Use `assumeSymmetry(expr)` only when the relations already hold. It copies the pivot entries and ignores the rest. Both operations support construction and replacement. Compact tensors work directly in Einstein expressions. Write independent components or their signed equivalents with numeric indices. Assigning a forced zero or a linear combination of multiple components throws `std::logic_error`. For example, a 3D STF tensor stores xx, xy, xz, yy, yz and reconstructs zz as −xx−yy.
+
+## Curvature
+
+```cpp
+using Riemann = Tensor<double, 4, 4, RiemannSymmetry>;
+using Weyl = Tensor<double, 4, 4, WeylSymmetry>;
+static_assert(Riemann::size == 20 && Weyl::size == 10);
+```
+
+Both policies first antisymmetrize each pair and symmetrize pair exchange. In four dimensions this gives a symmetric 6 × 6 matrix on bivectors with 21 independent entries. Only these 21 enter the remaining reduction. Removing the completely antisymmetric part enforces the first Bianchi identity. The resulting Riemann tensor can have a nonzero Ricci contraction. Weyl removes the Ricci and scalar contributions with the dimension-dependent coefficients in `<mathlib/tensor/symmetry.hpp>`. See [compile timings](tensor_compile.md).
+
+For Lorentzian or general coordinates the trace requires a metric. The supplied Weyl policy uses the Euclidean delta. The permutation and Bianchi identities are independent of the metric.
+
+## Build and test
+
+Run the following commands from a mathlib source checkout.
+
+```sh
+cmake -S . -B build -DMATHLIB_BUILD_TESTS=ON
+cmake --build build -j2
+ctest --test-dir build -R mathlib.tensor_ --output-on-failure
+```
+
+The tests cover GCC 15 and Clang 21 on the CPU. Exact coefficient arithmetic uses signed 64-bit integers. Very large expressions can exceed integer or compiler constant-evaluation limits. Numeric bounds checks are enabled in debug builds. Use floating-point elements for projection.
+
+## Background
+
+- [Landry’s FTensor](https://gitlab.com/wlandry/ftensor) uses expression templates and classes specialized for particular index symmetries.
+- [STENSOR](https://journals.iucr.org/j/issues/2026/02/00/in5111/) uses row reduction to derive independent tensor components. Here sparse elimination tracks how to reconstruct dependent entries from the original pivot values.
+- [Young symmetrizers](https://arxiv.org/pdf/2002.12887#page=22) explain the normalization P² = cP. [Traceless projections via the Brauer algebra](https://arxiv.org/abs/2212.14496) use permutations and contractions to describe more general projections.
+- [LeBrun’s curvature operator notes](https://www.math.stonybrook.edu/~claude/oxford-15.pdf#page=107) describe the four-dimensional bivector decomposition. The [Weyl formula](https://cvgmt.sns.it/media/doc/paper/3860/K-Weyl.pdf#page=4) fixes the trace subtraction coefficients.
+- [deal.II](https://dealii.org/9.0.0/doxygen/deal.II/classFullMatrix.html) copies entries between matrices and rank-two tensors. [Eigen](https://libeigen.gitlab.io/eigen/docs-master/contrib/eigen_tensors.html) also supports mapping compatible dense layouts. Mathlib's explicit conversions own their results and handle packed symmetric layouts by coordinate.
+- [LAPACK DGETRI](https://netlib.org/lapack/double/dgetri.f) computes inverses from pivoted LU factors. Mathlib's pivoted path solves for the columns of the identity.

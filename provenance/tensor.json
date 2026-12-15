@@ -1,0 +1,69 @@
+{
+  "component": "tensor",
+  "source_repository": "/home/dmarce1/workspace/tensor",
+  "source_revision": "023d4ab8e072e0577362792a4821e1ab9e016ec7",
+  "revision_note": "The working files include unpublished changes and untracked files. The hashes identify the actual inputs.",
+  "source_notice": "Dominic C. Marcello authorized distribution of the tensor implementation in mathlib under the Boost Software License 1.0. The expression machinery derives from his astrolib/srhd revision fb68ffb.",
+  "sources": [
+    {
+      "source_path": "include/Tensor.hpp",
+      "source_sha256": "78fce723a01401e3a3cec1121a295ab193a5a5a2284c8b1ef62f4fe83b0a2b0d",
+      "adapted_file": "include/mathlib/tensor/core.hpp"
+    },
+    {
+      "source_path": "include/Variance.hpp",
+      "source_sha256": "0163e0daf72f0d68cd1d1d3a3af8130b69d7dfc944acd442d148b0e05280ede5",
+      "adapted_file": "include/mathlib/tensor/variance.hpp"
+    },
+    {
+      "source_path": "include/TensorSymmetry.hpp",
+      "source_sha256": "d150a60d34b147bf3d27463ef89d4a395ff5a342afa9c63c9ad6a6f033bbdf90",
+      "adapted_file": "include/mathlib/tensor/symmetry.hpp"
+    },
+    {
+      "source_path": "tests/expressions.cpp",
+      "source_sha256": "71b6ccd567d6663882fa833024a5aeba67c2e50f158a965dd4dcab1b42305ae1",
+      "adapted_file": "tests/tensor/expressions.cpp"
+    },
+    {
+      "source_path": "tests/symmetry.cpp",
+      "source_sha256": "96bc9042f027e9d393d4f1a830bc811bbc726e2d237ab59c14165a6bf382dfb0",
+      "adapted_file": "tests/tensor/symmetry.cpp"
+    },
+    {
+      "source_path": "tests/curvature.cpp",
+      "source_sha256": "1f77c7d499596f6454eb7820df78819cf55574bec7bf81754404d899446d9fb4",
+      "adapted_file": "tests/tensor/curvature.cpp"
+    },
+    {
+      "source_path": "tests/variance.cpp",
+      "source_sha256": "076b7a7118e2f9adb77cc0ff84f7b7082fdbd4c674ec675d5554c000338afdc2",
+      "adapted_file": "tests/tensor/variance.cpp"
+    },
+    {
+      "source_path": "README.md",
+      "source_sha256": "241891f50be8c9c080329221c805db42f26a463e2d241ab5180bac34c05d877f",
+      "adapted_file": "docs/tensor.md"
+    },
+    {
+      "source_path": "benchmarks/compile.cpp",
+      "source_sha256": "4788904c2b57b1f7989e7af47004d1a4837a29080db77aaf7ea75492ef77e92e",
+      "adapted_file": "benchmarks/tensor_compile.cpp"
+    },
+    {
+      "source_path": "docs/compile.md",
+      "source_sha256": "07cd8c5c0fa12f9b641eaf6220bf72d296014993547947a0ac6f8421d0935f90",
+      "adapted_file": "docs/tensor_compile.md"
+    }
+  ],
+  "new_files": [
+    "include/mathlib/tensor.hpp",
+    "tests/tensor/algebra.cpp"
+  ],
+  "adaptations": [
+    "Place tensors and indices in mathlib, retaining the compact expression and curvature layouts.",
+    "Add explicit fixed vector, square matrix and symmetric matrix conversions.",
+    "Use mathlib matrix inversion with reversed dual slots and preserve full symmetric storage.",
+    "Port the tests to standalone CTest programs with no GoogleTest dependency."
+  ]
+}

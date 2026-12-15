@@ -15,6 +15,8 @@ describe the original files at the time of extraction.
   wave-speed headers, plus new HLL/HLLC implementations added after the first batch.
 * [debug.json](debug.json): OctoTiger's six value-returning debug expectation
   macros, adapted to standalone standard C++.
+* [tensor.json](tensor.json) records the tensor working files, their astrolib
+  ancestry and the integration with fixed matrices and vectors.
 
 A Git revision identifies a repository baseline, not necessarily an uncommitted
 source file. File SHA256 values identify the working contents actually read.

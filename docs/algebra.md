@@ -32,6 +32,10 @@ from another compatible matrix representation is explicit. Arithmetic,
 transpose, trace, matrix/vector and matrix/matrix products, outer products and
 Frobenius norms use the logical matrix entries.
 
+The C++23 host header `<mathlib/tensor.hpp>` adds explicit
+[conversions between vectors, square matrices and tensors](tensor.md#conversions).
+Its rank-two `inverse` and `tryInverse` overloads use the same policies and tolerances.
+
 `kroneckerProduct(a, b, ...)` takes two or more fixed-size matrices in argument
 order. The dense result has the product of the input row counts and the product
 of the input column counts. It is filled directly without intermediate matrices.

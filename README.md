@@ -1,8 +1,8 @@
 # mathlib
 
 A standalone, header-only C++23 library assembled from the reusable mathematics
-in Euler, CosmicTiger, OctoTiger, DG, FMMGR, neural-network-fun, astrolib and libeos.
-Mathlib is distributed under the [Boost Software License 1.0](LICENSE).
+in Euler, CosmicTiger, OctoTiger, DG, FMMGR, neural-network-fun, astrolib, libeos
+and tensor. Mathlib is distributed under the [Boost Software License 1.0](LICENSE).
 
 **AI assistants using mathlib in any project** should read the
 [contribution memo](docs/contributing.md).
@@ -11,6 +11,7 @@ Mathlib is distributed under the [Boost Software License 1.0](LICENSE).
 | --- | --- | --- |
 | Debug expectations | Value-returning sign and inclusive-range checks with file/line diagnostics; disabled by `NDEBUG` | [Debug expectations](docs/debug.md) |
 | Algebra | Fixed vectors; dense rectangular, symmetric and diagonal matrices; products, norms, determinant, inverse, pivoted solves; small real eigensystems with complex spectra | [Algebra](docs/algebra.md) |
+| Tensors | Cartesian and variance-checked Einstein notation, compact symmetries, Riemann and Weyl tensors, rank-two inverses and matrix/vector conversions | [Tensors](docs/tensor.md) |
 | Combinatorics | Checked factorials, binomial/multinomial coefficients, powers, multi-index enumeration and rank/unrank | [Combinatorics](docs/combinatorics.md) |
 | FMM kernel generator | Cartesian particle and translation kernels, periodic Ewald operators, and directional plane-wave M2L for the free-space Laplace kernel | [Generating FMM kernels](docs/fmm.md) |
 | Automatic differentiation | Euler's arbitrary-order multivariate `AutoExpand`; total/tensor degree; raw derivatives/Taylor coefficients; multiple outputs; elementary functions; polynomial evaluation, translation, differentiation and conversion | [AD](docs/autodiff.md) |
@@ -29,7 +30,8 @@ forced architecture/optimization flags. Include individual headers or
 `<mathlib/mathlib.hpp>`. Physics headers live under `<mathlib/physics/...>`;
 `<mathlib/physics.hpp>` includes the complete physics module. Its tests, examples,
 and documentation also have `physics/` subdirectories. The optional FMM
-generator emits order-specific headers under `mathlib::fmm`.
+generator emits order-specific headers under `mathlib::fmm`. Tensor labels live in
+`mathlib::TensorIndices`.
 
 ## Build and use
 
@@ -194,8 +196,8 @@ the common multi-index utility use lexicographic order, with the final axis
 fastest. AutoExpand retains Euler's ordering and differentiates raw derivatives from
 Taylor coefficients. Use exponent-based conversion rather than copying arrays.
 
-The first batch does not migrate applications to mathlib. General tensor
-containers, sparse/large eigensystems, spherical-harmonic kernels and other
+The first batch does not migrate applications to mathlib. Sparse/large
+eigensystems, spherical-harmonic kernels and other
 inventory items remain for later batches. Current eigensystems accept real
 float/double matrices of dimensions 1–10. The extracted algebra and AD retain
 host/device annotations; the other modules are host APIs. See

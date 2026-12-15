@@ -36,12 +36,16 @@ if(MATHLIB_BUILD_TESTS)
     enable_testing()
     set(test_sources combinatorics algebra autodiff numeric dg dg_nodal integration format debug debug_release fermi_dirac hermite riemann
             physics/electron_positron adaptive_hermite physics/electron_positron_table
-            physics/timmes_helmholtz physics/electron_positron_cold_bridge physics/periodic_table)
+            physics/timmes_helmholtz physics/electron_positron_cold_bridge physics/periodic_table
+            tensor/expressions tensor/symmetry tensor/curvature tensor/variance tensor/algebra)
     if(MATHLIB_ENABLE_MPFR)
         list(APPEND test_sources mpfr_float)
     endif()
     foreach(source IN LISTS test_sources)
         get_filename_component(module "${source}" NAME)
+        if(source MATCHES "^tensor/")
+            set(module "tensor_${module}")
+        endif()
         add_executable(mathlib_test_${module} tests/${source}.cpp)
         if(module STREQUAL "mpfr_float")
             target_link_libraries(mathlib_test_${module} PRIVATE mathlib::mpfr)
@@ -156,6 +160,7 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/mathlib)
 install(FILES README.md NOTICE.md LICENSE .clang-format DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
+install(FILES benchmarks/tensor_compile.cpp DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib/benchmarks)
 install(DIRECTORY licenses provenance docs DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
 install(DIRECTORY tools/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib/tools
     PATTERN "__pycache__" EXCLUDE)

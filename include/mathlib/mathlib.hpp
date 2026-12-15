@@ -16,4 +16,7 @@
 #include <mathlib/polynomial.hpp>
 #include <mathlib/quadrature.hpp>
 #include <mathlib/riemann.hpp>
+#if defined(__cpp_multidimensional_subscript)
+#include <mathlib/tensor.hpp>
+#endif
 #include <mathlib/vector.hpp>

@@ -28,6 +28,10 @@ also retains CosmicTiger's copyright (C) 2021 Dominic C. Marcello and Boost
 Software License 1.0 notice. The libeos-derived tensor interpolation in that
 header is identified separately in its source notice and numeric manifest.
 
+The tensor headers, tests and compile probe adapt Dominic C. Marcello's
+tensor implementation, including its astrolib index expressions. See
+[provenance/tensor.json](provenance/tensor.json) for the working-file hashes.
+
 The Riemann state, exact/Roe solver and wave-speed headers derive from the
 user-supplied `riemann/include/state.hpp` and `riemann/include/riemann.hpp`,
 whose author notice is `dmarce1` (Dominic C. Marcello). The supplied files and

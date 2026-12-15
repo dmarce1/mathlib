@@ -1,0 +1,660 @@
+// Distributed under the Boost Software License, Version 1.0. See LICENSE.
+#pragma once
+
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <stdexcept>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+#include <mathlib/tensor/symmetry.hpp>
+#include <mathlib/tensor/variance.hpp>
+
+namespace mathlib {
+
+// Keep expression-only users independent of the matrix algorithms and formatting headers.
+template <class T, int D, class Derived>
+class Vector;
+template <class T, int Rows, int Cols>
+class Matrix;
+template <class T, int D>
+class SymmetricMatrix;
+
+// The slot and expression machinery descends from astrolib/srhd, fb68ffb.
+namespace tensor_detail {
+    template <typename Tag>
+    struct Slot {
+        constexpr Slot(int value)
+          : value_(value) {}
+        constexpr operator int() const {
+            return value_;
+        }
+
+    private:
+        int value_;
+    };
+
+    template <typename T, typename... Ts>
+    consteval int count(std::tuple<Ts...> = {}) {
+        return ((std::is_same_v<Key<T>, Key<Ts>> ? 1 : 0) + ...);
+    }
+
+    template <typename... Tags>
+    consteval auto dummies(std::tuple<Tags...> = {}) {
+        if constexpr (sizeof...(Tags) == 0) {
+            return std::tuple<>{};
+        } else {
+            auto const lambda = [&]<typename T, typename... Ts>(
+                                    auto const &recurse, std::tuple<T, Ts...> = {}) {
+                if constexpr (sizeof...(Ts) == 0) {
+                    return std::tuple<>{};
+                } else {
+                    return std::tuple_cat(
+                        std::conditional_t<count<T, Ts...>() == 1, std::tuple<T>, std::tuple<>>{},
+                        recurse.template operator()<Ts...>(recurse));
+                }
+            };
+            return lambda.template operator()<Tags...>(lambda);
+        }
+    }
+
+    template <typename... Ts>
+    consteval auto free(std::tuple<Ts...> = {}) {
+        return std::tuple_cat(
+            std::conditional_t<(count<Ts, Ts...>() == 1), std::tuple<Ts>, std::tuple<>>{}...);
+    }
+
+    template <class T, class... Ts>
+    consteval bool occursOnce() {
+        return (int(std::is_same_v<T, Ts>) + ... + 0) == 1;
+    }
+
+    template <typename... Ts>
+    consteval bool valid(std::tuple<Ts...> = {}) {
+        if constexpr ((Label<Ts>::directed && ...)) {
+            // Each letter has just two possible valences. Each may appear once.
+            return (occursOnce<Ts, Ts...>() && ...);
+        } else {
+            return ((!Label<Ts>::directed && count<Ts, Ts...>() <= 2) && ...);
+        }
+    }
+
+    template <typename T, typename... Ts>
+    consteval bool contains(std::tuple<Ts...> = {}) {
+        return (std::is_same_v<T, Ts> || ...);
+    }
+
+    template <typename... As, typename... Bs>
+    consteval bool subset(std::tuple<Bs...> = {}) {
+        return (contains<As>(std::tuple<Bs...>{}) && ...);
+    }
+
+    template <typename... As, typename... Bs>
+    consteval bool same(std::tuple<Bs...> = {}) {
+        return subset<As...>(std::tuple<Bs...>{}) && subset<Bs...>(std::tuple<As...>{});
+    }
+
+    template <int, typename... Tags, typename Handle>
+    constexpr auto makeExpression(Handle &&, std::tuple<Tags...> = {});
+
+    template <int dimension_, typename Handle, typename... MyTags>
+    struct Expression : Handle {
+        using base_type = Handle;
+        using base_type::base_type;
+        using base_type::operator();
+        using result_type = decltype(std::declval<Handle const &>()(
+            std::declval<std::tuple<Slot<Key<MyTags>>...> const &>()));
+        using value_type = std::remove_cvref_t<result_type>;
+        static constexpr int dimension = dimension_;
+        static constexpr int rank = sizeof...(MyTags);
+        template <auto Shape>
+        static constexpr bool matchesShape = matches<Shape, MyTags...>();
+        static constexpr size_t size = power(dimension, rank);
+        static constexpr bool writable = std::is_lvalue_reference_v<result_type> &&
+            std::is_assignable_v<result_type, value_type>;
+        constexpr Expression(Expression const &) = default;
+        constexpr Expression &operator=(Expression const &other)
+            requires(writable)
+        {
+            return this->template operator= <Handle, MyTags...>(other);
+        }
+        constexpr auto value(std::array<size_t, rank> const &idx) const {
+            return [&]<size_t... P>(std::index_sequence<P...>) {
+                return (*this)(std::tuple(Slot<Key<MyTags>>(idx[P])...));
+            }(std::index_sequence_for<MyTags...>{});
+        }
+        template <char... C>
+            requires(sizeof...(C) > 0 && sizeof...(C) == rank &&
+                same<MyTags...>(std::tuple<Directed<Index<C>>...>{}))
+        constexpr decltype(auto) operator()(TaggedInt<C>... coordinates) const {
+            return base_type::operator()(
+                std::tuple(Slot<Key<Directed<Index<C>>>>(coordinates.value)...));
+        }
+        template <auto... Coordinates>
+            requires(sizeof...(Coordinates) == rank)
+        constexpr decltype(auto) operator()() const {
+            if constexpr (rank == 0) {
+                return base_type::operator()(std::tuple<>{});
+            } else {
+                return (*this)(Coordinates...);
+            }
+        }
+        constexpr operator value_type() const
+            requires(rank == 0)
+        {
+            return value({});
+        }
+        constexpr auto &operator+=(auto const &other)
+            requires(writable)
+        {
+            return *this = *this + other;
+        }
+        constexpr auto &operator-=(auto const &other)
+            requires(writable)
+        {
+            return *this = *this - other;
+        }
+        constexpr auto &operator*=(auto const &other)
+            requires(writable)
+        {
+            return *this = *this * other;
+        }
+        constexpr auto &operator/=(auto const &other)
+            requires(writable)
+        {
+            return *this = *this / other;
+        }
+        template <typename OtherHandle, typename... OtherTags>
+        constexpr Expression &operator=(
+            Expression<dimension, OtherHandle, OtherTags...> const &other)
+            requires(writable && same<MyTags...>(std::tuple<OtherTags...>{}));
+        template <int, typename... Ts, typename H>
+        friend constexpr auto makeExpression(H &&handle, std::tuple<Ts...>);
+
+    private:
+        constexpr Expression(Handle &&handle)
+          : base_type(std::forward<Handle>(handle)) {}
+    };
+
+    template <int dimension_, typename Handle, typename... MyTags>
+    template <typename OtherHandle, typename... OtherTags>
+    constexpr Expression<dimension_, Handle, MyTags...> &
+    Expression<dimension_, Handle, MyTags...>::operator=(
+        Expression<dimension, OtherHandle, OtherTags...> const &other)
+        requires(writable && same<MyTags...>(std::tuple<OtherTags...>{}))
+    {
+        std::array<value_type, size> buffer;
+        {
+            auto it = buffer.begin();
+            auto const read = [&](auto const &self, std::integral auto... idx) {
+                if constexpr (sizeof...(idx) == rank) {
+                    *it++ = other(std::tuple(Slot<Key<MyTags>>(idx)...));
+                } else {
+                    for (int i = 0; i < dimension; ++i) {
+                        self(self, idx..., i);
+                    }
+                }
+            };
+            read(read);
+        }
+        {
+            auto it = buffer.cbegin();
+            auto const write = [&](auto const &self, std::integral auto... idx) {
+                if constexpr (sizeof...(idx) == rank) {
+                    (*this)(std::tuple(Slot<Key<MyTags>>(idx)...)) = *it++;
+                } else {
+                    for (int i = 0; i < dimension; ++i) {
+                        self(self, idx..., i);
+                    }
+                }
+            };
+            write(write);
+        }
+        return *this;
+    }
+
+    template <int dimension, typename Handle, typename... Tags>
+    constexpr auto operator+(Expression<dimension, Handle, Tags...> tensor) {
+        return tensor;
+    }
+
+    template <int dimension, typename Handle, typename... Tags>
+    constexpr auto operator-(Expression<dimension, Handle, Tags...> tensor) {
+        return makeExpression<dimension, Tags...>(
+            [tensor]<typename... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                return -tensor.template operator()<Ts...>(idx);
+            });
+    }
+
+    template <int dimension, typename HandleA, typename HandleB, typename... TagsA,
+        typename... TagsB>
+    constexpr auto operator+(Expression<dimension, HandleA, TagsA...> tensorA,
+        Expression<dimension, HandleB, TagsB...> tensorB)
+        requires(same<TagsA...>(std::tuple<TagsB...>{}))
+    {
+        return makeExpression<dimension, TagsA...>(
+            [tensorA, tensorB]<typename... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                return tensorA.template operator()<Ts...>(idx) +
+                    tensorB.template operator()<Ts...>(idx);
+            });
+    }
+
+    template <int dimension, typename HandleA, typename HandleB, typename... TagsA,
+        typename... TagsB>
+    constexpr auto operator-(Expression<dimension, HandleA, TagsA...> tensorA,
+        Expression<dimension, HandleB, TagsB...> tensorB)
+        requires(same<TagsA...>(std::tuple<TagsB...>{}))
+    {
+        return makeExpression<dimension, TagsA...>(
+            [tensorA, tensorB]<typename... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                return tensorA.template operator()<Ts...>(idx) -
+                    tensorB.template operator()<Ts...>(idx);
+            });
+    }
+
+    template <int dimension, typename HandleA, typename HandleB, typename... TagsA,
+        typename... TagsB>
+    constexpr auto operator*(Expression<dimension, HandleA, TagsA...> tensorA,
+        Expression<dimension, HandleB, TagsB...> tensorB)
+        requires(valid<TagsA..., TagsB...>())
+    {
+        return makeExpression<dimension, TagsA..., TagsB...>(
+            [tensorA, tensorB]<typename... Ts>(std::tuple<Slot<Ts>...> const &idx) {
+                return tensorA.template operator()<Ts...>(idx) *
+                    tensorB.template operator()<Ts...>(idx);
+            });
+    }
+
+    template <int dimension, typename... Tags, typename Handle>
+    constexpr auto makeExpression(Handle &&handle, std::tuple<Tags...>) {
+        static_assert(valid<Tags...>(), "Invalid contraction or mixed index conventions");
+        constexpr auto dummyTags = dummies<Tags...>(std::tuple<Tags...>{});
+        constexpr auto dummyCount = std::tuple_size_v<decltype(dummyTags)>;
+        if constexpr (dummyCount == 0) {
+            return Expression<dimension, std::remove_cvref_t<Handle>, Tags...>(
+                std::forward<Handle>(handle));
+        } else {
+            return []<typename... Frees, typename... Dummies>(
+                       auto &&handle, std::tuple<Frees...>, std::tuple<Dummies...>) {
+                auto summationHandle = [handle = std::forward<Handle>(handle)]<typename... Ts>(
+                                           std::tuple<Slot<Ts>...> const &freeIdx) {
+                    auto const sum = [&](auto const &self, std::integral auto... dummyIdx) {
+                        if constexpr (sizeof...(dummyIdx) == sizeof...(Dummies)) {
+                            return handle(
+                                std::tuple_cat(std::tuple(std::get<Slot<Key<Frees>>>(freeIdx)...),
+                                    std::tuple(Slot<Key<Dummies>>(dummyIdx))...));
+                        } else {
+                            return [&]<size_t... I>(std::index_sequence<I...>) {
+                                return (self(self, dummyIdx..., I) + ...);
+                            }(std::make_index_sequence<dimension>{});
+                        }
+                    };
+                    return sum(sum);
+                };
+                return Expression<dimension, decltype(summationHandle), Frees...>(
+                    std::move(summationHandle));
+            }(std::forward<Handle>(handle), free<Tags...>(), dummyTags);
+        }
+    }
+
+    template <int D, class F, class... Tags, class S>
+        requires std::is_arithmetic_v<S>
+    constexpr auto operator*(Expression<D, F, Tags...> expr, S scalar) {
+        return makeExpression<D, Tags...>(
+            [expr, scalar]<class... Ts>(
+                std::tuple<Slot<Ts>...> const &idx) { return expr(idx) * scalar; });
+    }
+    template <int D, class F, class... Tags, class S>
+        requires std::is_arithmetic_v<S>
+    constexpr auto operator*(S scalar, Expression<D, F, Tags...> expr) {
+        return expr * scalar;
+    }
+    template <int D, class F, class... Tags, class S>
+        requires std::is_arithmetic_v<S>
+    constexpr auto operator/(Expression<D, F, Tags...> expr, S scalar) {
+        return makeExpression<D, Tags...>(
+            [expr, scalar]<class... Ts>(
+                std::tuple<Slot<Ts>...> const &idx) { return expr(idx) / scalar; });
+    }
+
+    template <class E, bool Project>
+    struct Conversion {
+        E source;
+    };
+
+    template <class S, size_t D, size_t R, class Symmetry>
+    struct Storage {
+        static_assert(Symmetry::rank == R, "Symmetry rank must match tensor rank");
+        using Map = typename Symmetry::template layout<D>;
+        using Space = typename Map::space;
+        static constexpr size_t size = Map::size;
+        std::array<S, size> data{};
+
+        constexpr S read(Position pos) const {
+            if (!pos.sign) {
+                return S{};
+            }
+            auto const &map = Map::tables.reconstruction;
+            size_t const first = map.offsets[pos.index];
+            if (first + 1 == map.offsets[pos.index + 1] && map.divisors[pos.index] == 1) {
+                if (map.weights[first] == pos.sign) {
+                    return data[map.columns[first]];
+                }
+                if (map.weights[first] == -pos.sign) {
+                    return -data[map.columns[first]];
+                }
+            }
+            auto const value =
+                map.template apply<S>(pos.index, [&](size_t slot) { return data[slot]; });
+            return pos.sign == 1 ? value : -value;
+        }
+
+        struct Reference {
+            Storage &owner;
+            Position pos;
+            constexpr operator S() const {
+                return owner.read(pos);
+            }
+            constexpr Reference &operator=(Reference const &other) {
+                return *this = static_cast<S>(other);
+            }
+            constexpr Reference &operator=(S value) {
+                auto const &map = Map::tables.reconstruction;
+                size_t const first = map.offsets[pos.index];
+                if (!pos.sign || first + 1 != map.offsets[pos.index + 1] ||
+                    map.divisors[pos.index] != 1 ||
+                    (map.weights[first] != 1 && map.weights[first] != -1)) {
+                    throw std::logic_error("Cannot write a zero or dependent tensor component");
+                }
+                owner.data[map.columns[first]] = pos.sign == map.weights[first] ? value : -value;
+                return *this;
+            }
+        };
+        constexpr auto access(auto const &idx) {
+            return Reference{*this, Space::encode(idx)};
+        }
+        constexpr S access(auto const &idx) const {
+            return read(Space::encode(idx));
+        }
+
+        template <class E, bool Project>
+        constexpr void load(Conversion<E, Project> const &input) {
+            auto const &t = Map::tables;
+            if constexpr (!Project) {
+                for (size_t p = 0; p < size; ++p) {
+                    data[p] = input.source.value(Space::decode(t.independent[p]));
+                }
+            } else {
+                auto const sample = [&](size_t col) {
+                    return Space::template sample<S>(input.source, col);
+                };
+                auto const project = [&](auto const &read) {
+                    for (size_t p = 0; p < size; ++p) {
+                        data[p] = t.projection.template apply<S>(p, read);
+                    }
+                };
+                // Avoid recomputing the eight permutations of a curvature component.
+                if constexpr (!std::is_same_v<Space, Full<D, R>> &&
+                    Map::dimensions.project.entries > Space::size) {
+                    std::array<S, Space::size> pairs;
+                    for (size_t col = 0; col < Space::size; ++col) {
+                        pairs[col] = sample(col);
+                    }
+                    project([&](size_t col) { return pairs[col]; });
+                } else {
+                    project(sample);
+                }
+            }
+        }
+    };
+
+    template <class S, size_t D, size_t R>
+    struct Storage<S, D, R, void> {
+        static constexpr size_t size = power(D, R);
+        std::array<S, size> data{};
+        constexpr S &access(auto const &idx) {
+            return data[Full<D, R>::encode(idx).index];
+        }
+        constexpr S const &access(auto const &idx) const {
+            return data[Full<D, R>::encode(idx).index];
+        }
+    };
+
+    // Compare the reconstructed components, so normalization and label spelling do not
+    // matter. In 2D, even an unrestricted trace-free matrix has three independent entries.
+    template <size_t D, class Symmetry>
+    consteval bool fullSymmetric() {
+        if constexpr (std::is_void_v<Symmetry>) {
+            return false;
+        } else {
+            using Map = typename Symmetry::template layout<D>;
+            if constexpr (!std::same_as<typename Map::space, Full<D, 2>> ||
+                Map::size != D * (D + 1) / 2 || Map::dimensions.read.entries != D * D) {
+                return false;
+            } else {
+                auto const &m = Map::tables.reconstruction;
+                for (size_t p = 0; p < D * D; ++p) {
+                    if (m.offsets[p] != p || m.weights[p] != 1 || m.divisors[p] != 1 ||
+                        m.columns[p] != m.columns[(p % D) * D + p / D]) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+    }
+}    // namespace tensor_detail
+
+template <class E>
+constexpr auto assumeSymmetry(E expression) {
+    return tensor_detail::Conversion<E, false>{expression};
+}
+template <class E>
+constexpr auto enforceSymmetry(E expression) {
+    return tensor_detail::Conversion<E, true>{expression};
+}
+
+template <class S, int D, auto Shape, class Symmetry = void>
+    requires(D > 0 && tensor_detail::rankOf(Shape) >= 0 &&
+        tensor_detail::compatibleSymmetry<D, Shape, Symmetry>())
+class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape), Symmetry> {
+    static constexpr int R = tensor_detail::rankOf(Shape);
+    template <class Tag>
+    using Bound =
+        std::conditional_t<std::integral<decltype(Shape)>, Tag, tensor_detail::Directed<Tag>>;
+    template <class... Tags>
+    static consteval bool accepts() {
+        return (!std::integral<Tags> && ...) && tensor_detail::matches<Shape, Bound<Tags>...>() &&
+            tensor_detail::valid<Bound<Tags>...>();
+    }
+    using Base = tensor_detail::Storage<S, D, R, Symmetry>;
+    static constexpr bool dense = std::is_void_v<Symmetry>;
+    static constexpr auto coordinates(std::integral auto... args) {
+        std::array<size_t, R> idx{static_cast<size_t>(args)...};
+#ifndef NDEBUG
+        for (auto x : idx) {
+            if (x >= D) {
+                throw std::out_of_range("Tensor coordinate out of bounds");
+            }
+        }
+#endif
+        return idx;
+    }
+
+public:
+    using value_type = S;
+    static constexpr int dimension = D;
+    static constexpr int rank = R;
+    static constexpr auto shape = Shape;
+    static constexpr auto valence = tensor_detail::valenceOf<Shape>();
+    using Base::size;
+    constexpr Tensor() = default;
+
+    /// Import components in the variance specified by the destination tensor.
+    template <class Derived>
+    explicit constexpr Tensor(Vector<S, D, Derived> const &v)
+        requires(R == 1 && dense)
+    {
+        for (int p = 0; p < D; ++p) {
+            this->data[p] = v[p];
+        }
+    }
+
+    explicit constexpr operator Vector<S, D, void>() const
+        requires(R == 1)
+    {
+        Vector<S, D, void> result;
+        for (int p = 0; p < D; ++p) {
+            result[p] = (*this)[p];
+        }
+        return result;
+    }
+
+    template <class M>
+        requires(R == 2 &&
+            ((dense && std::same_as<M, Matrix<S, D, D>>) ||
+                (std::same_as<M, SymmetricMatrix<S, D>> &&
+                    (dense || tensor_detail::fullSymmetric<D, Symmetry>()))))
+    explicit constexpr Tensor(M const &matrix) {
+        auto next = begin();
+        for (int row = 0; row < D; ++row) {
+            for (int col = dense ? 0 : row; col < D; ++col) {
+                *next++ = matrix(row, col);
+            }
+        }
+    }
+
+    /// Expand dependent components when exporting a compact tensor to a dense matrix.
+    explicit constexpr operator Matrix<S, D, D>() const
+        requires(R == 2)
+    {
+        Matrix<S, D, D> result;
+        for (int row = 0; row < D; ++row) {
+            for (int col = 0; col < D; ++col) {
+                result(row, col) = (*this)[row, col];
+            }
+        }
+        return result;
+    }
+
+    explicit constexpr operator SymmetricMatrix<S, D>() const
+        requires(R == 2 && tensor_detail::fullSymmetric<D, Symmetry>())
+    {
+        SymmetricMatrix<S, D> result;
+        auto next = begin();
+        for (int row = 0; row < D; ++row) {
+            for (int col = row; col < D; ++col) {
+                result(row, col) = *next++;
+            }
+        }
+        return result;
+    }
+
+    template <class E, bool Project>
+        requires(!dense && E::dimension == D && E::template matchesShape<Shape> &&
+            (!Project || !std::is_integral_v<S>) )
+    constexpr Tensor(tensor_detail::Conversion<E, Project> const &input) {
+        this->load(input);
+    }
+    template <class E, bool Project>
+        requires(!dense && E::dimension == D && E::template matchesShape<Shape> &&
+            (!Project || !std::is_integral_v<S>) )
+    constexpr Tensor &operator=(tensor_detail::Conversion<E, Project> const &input) {
+        return *this = Tensor(input);
+    }
+    template <class F, class... Tags>
+        requires(dense && tensor_detail::matches<Shape, Tags...>())
+    constexpr Tensor(tensor_detail::Expression<D, F, Tags...> const &expr) {
+        for (size_t p = 0; p < size; ++p) {
+            this->data[p] = expr.value(tensor_detail::Full<D, R>::decode(p));
+        }
+    }
+
+    constexpr auto begin() {
+        return this->data.begin();
+    }
+    constexpr auto end() {
+        return this->data.end();
+    }
+    constexpr auto begin() const {
+        return this->data.begin();
+    }
+    constexpr auto end() const {
+        return this->data.end();
+    }
+
+    constexpr decltype(auto) operator[](std::integral auto... idx) &
+        requires(sizeof...(idx) == R)
+    {
+        return this->access(coordinates(idx...));
+    }
+    constexpr decltype(auto) operator[](std::integral auto... idx) const &
+        requires(sizeof...(idx) == R)
+    {
+        return this->access(coordinates(idx...));
+    }
+    constexpr decltype(auto) operator()(std::integral auto... idx) &
+        requires(R > 0 && sizeof...(idx) == R)
+    {
+        return (*this)[idx...];
+    }
+    constexpr decltype(auto) operator()(std::integral auto... idx) const &
+        requires(R > 0 && sizeof...(idx) == R)
+    {
+        return (*this)[idx...];
+    }
+
+    constexpr S operator[](std::integral auto... idx) const &&
+        requires(sizeof...(idx) == R)
+    {
+        return this->access(coordinates(idx...));
+    }
+    constexpr S operator()(std::integral auto... idx) const &&
+        requires(R > 0 && sizeof...(idx) == R)
+    {
+        return (*this)[idx...];
+    }
+
+    template <class... Tags>
+        requires(accepts<Tags...>() && dense)
+    constexpr auto operator()(Tags...) & {
+        using namespace tensor_detail;
+        return makeExpression<D, Bound<Tags>...>(
+            [this]<class... Other>(std::tuple<Slot<Other>...> const &idx) -> S & {
+                return (*this)[static_cast<int>(std::get<Slot<Key<Bound<Tags>>>>(idx))...];
+            });
+    }
+    template <class... Tags>
+        requires(accepts<Tags...>())
+    constexpr auto operator()(Tags...) const & {
+        using namespace tensor_detail;
+        return makeExpression<D, Bound<Tags>...>(
+            [this]<class... Other>(std::tuple<Slot<Other>...> const &idx) -> decltype(auto) {
+                return (*this)[static_cast<int>(std::get<Slot<Key<Bound<Tags>>>>(idx))...];
+            });
+    }
+    template <class... Tags>
+        requires((!std::integral<Tags> && ...))
+    auto operator()(Tags...) const && = delete;
+    constexpr operator S() const
+        requires(R == 0)
+    {
+        return this->access(std::array<size_t, 0>{});
+    }
+};
+
+template <int D, class F, class... Tags>
+Tensor(tensor_detail::Expression<D, F, Tags...> const &)
+    -> Tensor<typename tensor_detail::Expression<D, F, Tags...>::value_type, D,
+        tensor_detail::expressionShape<Tags...>()>;
+
+template <class S, int D, class Derived>
+Tensor(Vector<S, D, Derived> const &) -> Tensor<S, D, 1>;
+template <class S, int D>
+Tensor(Matrix<S, D, D> const &) -> Tensor<S, D, 2>;
+template <class S, int D>
+Tensor(SymmetricMatrix<S, D> const &) -> Tensor<S, D, 2, tensor_detail::Symmetric>;
+
+}    // namespace mathlib
