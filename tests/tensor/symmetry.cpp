@@ -13,7 +13,12 @@ namespace {
 using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
+constexpr TensorPrototype A{};
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
+static_assert([] {
+    TensorPrototype input;
+    return std::is_same_v<Symmetric, TensorSymmetry<input(I, J) + input(J, I)>>;
+}());
 using Alternating = TensorSymmetry<A(I, J) - A(J, I)>;
 using STF = TensorSymmetry<(A(I, J) + A(J, I)) / 2 - delta(I, J) * A(K, K) / 3>;
 using TraceFree = TensorSymmetry<A(I, J) - delta(I, J) * A(K, K) / 3>;

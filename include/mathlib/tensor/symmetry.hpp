@@ -524,12 +524,16 @@ namespace tensor_detail {
     };
 }    // namespace tensor_detail
 
-namespace TensorIndices {
+/// Symbolic input to a symmetry rule. Each call supplies its own index labels.
+struct TensorPrototype {
     template <char... Tags>
-    consteval auto A(Index<Tags>...) {
+    consteval auto operator()(TensorIndices::Index<Tags>...) const {
         constexpr size_t rank = sizeof...(Tags);
         return tensor_detail::Form<rank, 1>{{tensor_detail::Term<rank>{{Tags...}}}};
     }
+};
+
+namespace TensorIndices {
     template <char X, char Y>
     consteval auto delta(Index<X>, Index<Y>) {
         return tensor_detail::Delta{X, Y};
@@ -567,6 +571,7 @@ struct TensorSymmetry {
 
 namespace tensor_detail {
     using namespace TensorIndices;
+    inline constexpr TensorPrototype A{};
     using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
     inline constexpr auto bianchi =
         A(I, J, K, L) - (A(I, J, K, L) + A(I, K, L, J) + A(I, L, J, K)) / 3;

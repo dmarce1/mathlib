@@ -1,6 +1,7 @@
 // Distributed under the Boost Software License, Version 1.0. See LICENSE.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -656,5 +657,70 @@ template <class S, int D>
 Tensor(Matrix<S, D, D> const &) -> Tensor<S, D, 2>;
 template <class S, int D>
 Tensor(SymmetricMatrix<S, D> const &) -> Tensor<S, D, 2, tensor_detail::Symmetric>;
+
+namespace tensor_detail {
+    template <auto Block, auto Edge>
+    consteval bool matchesBorder(size_t slot) {
+        if constexpr (rankOf(Block) != 2 || rankOf(Edge) != 1) {
+            return false;
+        } else if constexpr (std::integral<decltype(Block)> || std::integral<decltype(Edge)>) {
+            return std::integral<decltype(Block)> && std::integral<decltype(Edge)>;
+        } else {
+            return Block.slots[slot] == Edge.slots[0];
+        }
+    }
+}    // namespace tensor_detail
+
+/// Prepend one component while retaining the vector's index variance.
+template <class S, int D, auto Shape, class Symmetry>
+    requires(tensor_detail::rankOf(Shape) == 1)
+constexpr auto composeTensor(
+    std::type_identity_t<S> const &first, Tensor<S, D, Shape, Symmetry> const &tail) {
+    Tensor<S, D + 1, Shape> result;
+    result[0] = first;
+    for (int p = 0; p < D; ++p) {
+        result[p + 1] = tail[p];
+    }
+    return result;
+}
+
+/// Add a leading row and column. The row carries slot 1 and the column carries slot 0.
+template <class S, int D, auto Row, class R, auto Column, class C, auto Shape, class Symmetry>
+    requires(tensor_detail::matchesBorder<Shape, Row>(1) &&
+        tensor_detail::matchesBorder<Shape, Column>(0))
+constexpr auto composeTensor(std::type_identity_t<S> const &corner, Tensor<S, D, Row, R> const &row,
+    Tensor<S, D, Column, C> const &column, Tensor<S, D, Shape, Symmetry> const &block) {
+    Tensor<S, D + 1, Shape> result;
+    result[0, 0] = corner;
+    for (int p = 0; p < D; ++p) {
+        result[0, p + 1] = row[p];
+        result[p + 1, 0] = column[p];
+        for (int q = 0; q < D; ++q) {
+            result[p + 1, q + 1] = block[p, q];
+        }
+    }
+    return result;
+}
+
+/// Use the same vector for both borders. Preserve compact storage for a symmetric block.
+template <class S, int D, auto Edge, class E, auto Shape, class Symmetry>
+    requires(tensor_detail::matchesBorder<Shape, Edge>(0) &&
+        tensor_detail::matchesBorder<Shape, Edge>(1))
+constexpr auto composeTensor(std::type_identity_t<S> const &corner, Tensor<S, D, Edge, E> const &edge,
+    Tensor<S, D, Shape, Symmetry> const &block) {
+    if constexpr (tensor_detail::fullSymmetric<D, Symmetry>()) {
+        // Upper triangles are packed by row. The old triangle follows the new first row.
+        Tensor<S, D + 1, Shape, tensor_detail::Symmetric> result;
+        auto next = result.begin();
+        *next++ = corner;
+        for (int p = 0; p < D; ++p) {
+            *next++ = edge[p];
+        }
+        std::copy(block.begin(), block.end(), next);
+        return result;
+    } else {
+        return composeTensor(corner, edge, edge, block);
+    }
+}
 
 }    // namespace mathlib

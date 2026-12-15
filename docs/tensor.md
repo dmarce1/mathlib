@@ -14,6 +14,7 @@ The examples below share the following declarations.
 using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
+constexpr TensorPrototype A{};
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
 using Antisymmetric = TensorSymmetry<A(I, J) - A(J, I)>;
 using TraceFree = TensorSymmetry<A(I, J) - delta(I, J) * A(K, K) / 3>;
@@ -99,6 +100,45 @@ pack different triangles. If your input is a dense matrix, constructing
 `SymmetricMatrix` explicitly takes the lower triangle. To average both
 triangles instead, construct a dense tensor and apply `enforceSymmetry`.
 
+## Composing tensors in one more dimension
+
+`composeTensor(s, v, B)` adds coordinate zero to a rank-two tensor of dimension
+`D`. It puts the scalar `s` at `[0, 0]`, the vector `v` along both borders, and
+the unchanged block `B` at `[1..D, 1..D]`. For example, build a spacetime
+metric from its **components** `g00`, `g0i` and `gij`. If you have a lapse and
+shift, first compute these components in your chosen convention.
+
+```cpp
+using SpatialMetric = Tensor<double, 3, Variances{Covariant, Covariant}, Symmetric>;
+
+constexpr bool compositionExample() {
+    Tensor<double, 3, 0> g00;
+    g00[] = -1;
+    Covector g0i;
+    g0i[2] = 0.5;
+    SpatialMetric gij;
+    gij[0, 0] = 1;
+    gij[1, 1] = 1;
+    gij[2, 2] = 1;
+
+    auto const g = composeTensor(g00, g0i, gij);
+    static_assert(g.dimension == 4 && g.rank == 2 && g.size == 10);
+    return g[0, 0] == -1 && g[0, 3] == 0.5 && g[3, 0] == 0.5 && g[3, 3] == 1;
+}
+static_assert(compositionExample());
+```
+
+The corner can also be a plain scalar. A fully symmetric compact block with
+one shared border gives a compact symmetric result. Other blocks give dense
+results, including when a spatial trace constraint only holds in `D` dimensions.
+
+Use `composeTensor(s, row, column, B)` for independent borders. This always
+returns a dense tensor, with `row[p]` at `[0, p+1]` and `column[p]` at
+`[p+1, 0]`. For typed tensors the row matches the second slot of `B` and the
+column matches its first. A mixed tensor therefore requires two vectors.
+The vectors and block must agree in dimension, element type and index convention.
+Use `composeTensor(s, v)` to prepend a single component to a vector.
+
 ## Inverting a rank-two tensor
 
 For a tensor with ordered slots `(a, b)`, the inverse has slots
@@ -157,6 +197,13 @@ Inside a `TensorSymmetry` declaration the symbolic labels on `A` name positions.
 An indexed assignment aligns labels, so `x(I,J) = x(J,I)` transposes safely. A newly materialized tensor takes its slot order from its expression. The expression `x(J,I)` alone renames the axes. Expressions reference their operands, so keep the operands alive until evaluation.
 
 ## Declaring a symmetry
+
+Declare the symbolic input yourself. Code that used the former built-in
+`TensorIndices::A` can add `constexpr TensorPrototype A{};` before its rules.
+You can choose any name, for example `TensorPrototype input;` followed by
+`using Symmetric = TensorSymmetry<input(I, J) + input(J, I)>;`. The prototype
+stores no components. Each call supplies the rank and index labels. All terms
+in a rule act on the same input, even if spelled with different prototypes.
 
 `A` is a symbolic input. Its first term sets output label order, using the non-repeated slots followed by any free delta pairs. Start with the identity term to make that order explicit. Each term may permute slots or replace a trace by a pair of free indices using a Kronecker delta. Integer scaling and division produce exact rational coefficients at compile time.
 

@@ -14,6 +14,7 @@ namespace {
 using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
+constexpr TensorPrototype A{};
 constexpr auto down = Covariant;
 constexpr auto up = Contravariant;
 using Symmetric = TensorSymmetry<A(I, J) + A(J, I)>;
@@ -92,6 +93,57 @@ constexpr bool conversions() {
 }
 static_assert(conversions());
 
+template <class... Parts>
+concept Composable = requires(Parts const &...parts) { composeTensor(parts...); };
+
+using UpperVector = Tensor<double, 3, Variances{up}>;
+static_assert(Composable<double, UpperVector, Covector, Mixed>);
+static_assert(!Composable<double, Covector, UpperVector, Mixed>);
+static_assert(!Composable<double, Covector, Mixed>);
+static_assert(!Composable<double, UpperVector, Metric>);
+static_assert(!Composable<double, Covector, Cartesian>);
+static_assert(!Composable<double, Tensor<double, 2, 1>, Cartesian>);
+static_assert(!Composable<double, Cartesian, Cartesian>);
+static_assert(!Composable<Covector, Covector, Metric>);
+
+constexpr bool composition() {
+    Tensor<double, 3, 0> corner;
+    corner[] = -9;
+    Tensor<double, 3, 1> const edge(Vector<double, 3>{7, 8, 9});
+    Cartesian const block(values);
+    auto const dense = composeTensor(corner, edge, block);
+    static_assert(std::same_as<decltype(dense), Tensor<double, 4, 2> const>);
+    Covector const v(Vector<double, 3>{1, 2, 3});
+    UpperVector const w(Vector<double, 3>{4, 5, 6});
+    auto const mixed = composeTensor(-9, w, v, Mixed(values));
+    static_assert(std::same_as<decltype(mixed), Tensor<double, 4, Variances{down, up}> const>);
+    Metric const g{SymmetricMatrix<double, 3>(values)};
+    auto const metric = composeTensor(corner, v, g);
+    static_assert(std::same_as<decltype(metric),
+        Tensor<double, 4, Variances{down, down}, Symmetric> const>);
+    static_assert(sizeof(metric) == 10 * sizeof(double));
+    auto const four = composeTensor(corner, w);
+    static_assert(std::same_as<decltype(four), Tensor<double, 4, Variances{up}> const>);
+    if (dense[0, 0] != -9 || mixed[0, 0] != -9 || metric[0, 0] != -9 || four[0] != -9) {
+        return false;
+    }
+    for (int p = 0; p < 3; ++p) {
+        if (dense[0, p + 1] != edge[p] || dense[p + 1, 0] != edge[p] ||
+            mixed[0, p + 1] != w[p] || mixed[p + 1, 0] != v[p] ||
+            metric[0, p + 1] != v[p] || metric[p + 1, 0] != v[p] || four[p + 1] != w[p]) {
+            return false;
+        }
+        for (int q = 0; q < 3; ++q) {
+            if (dense[p + 1, q + 1] != block[p, q] || mixed[p + 1, q + 1] != block[p, q] ||
+                metric[p + 1, q + 1] != g[p, q]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+static_assert(composition());
+
 void checkIdentity(auto const &a) {
     for (int row = 0; row < a.dimension; ++row) {
         for (int col = 0; col < a.dimension; ++col) {
@@ -124,6 +176,24 @@ void testOrderedSlots() {
     Mixed inPlace = x;
     test::check(tryInverse(inPlace, inPlace) == MatrixStatus::Success, "in-place inversion");
     checkIdentity(Tensor(x(i, K) * inPlace(k, J)));
+}
+
+void testComposition() {
+    Tensor<double, 2, Variances{}> corner;
+    corner[] = -1;
+    Tensor<double, 2, Variances{down}> v;
+    v[1] = 2;
+    Tensor<double, 2, Variances{down, down}, Symmetric> spatial;
+    spatial[0, 0] = 1;
+    spatial[1, 1] = 1;
+    auto const g = composeTensor(corner, v, spatial);
+    auto const h = inverse(g);
+    checkIdentity(Tensor(g(i, j) * h(J, K)));
+
+    Tensor const column = -v(i);
+    auto const distinct = composeTensor(corner, v, column, spatial);
+    static_assert(distinct.size == 9);
+    test::check(distinct[0, 2] == 2 && distinct[2, 0] == -2, "independent borders");
 }
 
 void testMatrixSizes() {
@@ -176,6 +246,9 @@ void testCompactInverse() {
     using STF = TensorSymmetry<(A(I, J) + A(J, I)) / 2 - delta(I, J) * A(K, K) / 3>;
     Tensor<double, 3, 2, STF> stf;
     stf(0, 0) = stf(1, 1) = 1;
+    auto const extended = composeTensor(7, Tensor<double, 3, 1>{}, stf);
+    static_assert(extended.size == 16);
+    test::check(extended[3, 3] == -2 && extended(i, i) == 7, "expand spatial trace constraint");
     auto const unrestricted = inverse(stf);
     static_assert(std::same_as<decltype(unrestricted), Cartesian const>);
     test::near(double(unrestricted(i, i)), 1.5, 1.e-14, "inverse need not be trace-free");
@@ -223,6 +296,7 @@ void testFailure() {
 int main() {
     try {
         testOrderedSlots();
+        testComposition();
         testMatrixSizes();
         testCompactInverse();
         testFailure();

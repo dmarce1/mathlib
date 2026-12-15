@@ -11,6 +11,7 @@ static_assert(Tensor<double, 4, 4, Policy>::size == 20);
 using Policy = WeylSymmetry;
 static_assert(Tensor<double, 4, 4, Policy>::size == 10);
 #elif defined(BENCH_PAIR)
+constexpr TensorPrototype A{};
 using Policy = TensorSymmetry<A(I, J, K, L) - A(J, I, K, L)>;
 static_assert(Tensor<double, 4, 4, Policy>::size == 96);
 #endif

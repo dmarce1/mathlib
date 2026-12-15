@@ -12,6 +12,7 @@ namespace {
 using namespace mathlib;
 using namespace mathlib::TensorIndices;
 
+constexpr TensorPrototype A{};
 constexpr auto down = Covariant;
 constexpr auto up = Contravariant;
 using UpperVector = Tensor<double, 3, Variances{up}>;
