@@ -4,6 +4,9 @@ A standalone, header-only C++23 library assembled from the reusable mathematics
 in Euler, CosmicTiger, OctoTiger, DG, FMMGR, neural-network-fun, astrolib and libeos.
 This is the first extraction batch. The original projects remain unchanged.
 
+**AI assistants using mathlib in any project** should read the
+[contribution memo](docs/contributing.md).
+
 | Module | Included | Reference |
 | --- | --- | --- |
 | Debug expectations | Value-returning sign and inclusive-range checks with file/line diagnostics; disabled by `NDEBUG` | [Debug expectations](docs/debug.md) |
