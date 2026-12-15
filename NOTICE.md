@@ -1,8 +1,14 @@
 # Source and license notices
 
-This first extraction preserves the source ownership and license information
-that accompanied the imported material. It does not assign a new license to
-all of mathlib or infer a license where a donor did not provide one.
+Mathlib is distributed under the [Boost Software License, Version 1.0](LICENSE)
+(SPDX identifier `BSL-1.0`). This covers the library, tests, examples, build
+files and accompanying documentation. Existing copyright and attribution
+notices are retained.
+
+The [provenance manifests](provenance/README.md) record the sources as they
+were found, including any missing per-file notices. The author's contributions
+to mathlib, including adaptations of his own earlier work, are distributed
+here under the Boost Software License.
 
 `include/mathlib/vector.hpp` and `include/mathlib/matrix.hpp` derive from
 CosmicTiger through Euler:
@@ -22,21 +28,15 @@ also retains CosmicTiger's copyright (C) 2021 Dominic C. Marcello and Boost
 Software License 1.0 notice. The libeos-derived tensor interpolation in that
 header is identified separately in its source notice and numeric manifest.
 
-The remaining mathematical modules are adapted from the user's source
-projects or are integration work for this extraction. Their source records,
-per-file notices and license findings are in the provenance manifests. The
-absence of a per-file or repository license notice is recorded as such, not
-treated as permission to relabel that material under the Boost license.
-
 The Riemann state, exact/Roe solver and wave-speed headers derive from the
 user-supplied `riemann/include/state.hpp` and `riemann/include/riemann.hpp`,
 whose author notice is `dmarce1` (Dominic C. Marcello). The supplied files and
 donor directory contain no license notice. Their hashes and the independently
 implemented HLL/HLLC additions are recorded in [provenance/riemann.json](provenance/riemann.json).
 
-External libraries, application runtimes, datasets, and vendored test frameworks
-were not copied into this extraction. The numerical tests use standalone
-executables instead of a bundled testing framework.
+External libraries and data sources retain their own terms. The periodic
+table header credits CIAAW and NUBASE2020 for atomic weights and isotope
+mass numbers. The numerical tests use standalone executables.
 
 `include/mathlib/debug.hpp` adapts the expectation macros in OctoTiger's
 `octotiger/math/Debug.hpp`, whose author notice is `dmarce1`. OctoTiger distributes

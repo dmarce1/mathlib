@@ -155,7 +155,7 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/mathlibConfigVersi
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfig.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/mathlibConfigVersion.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/mathlib)
-install(FILES README.md NOTICE.md .clang-format DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
+install(FILES README.md NOTICE.md LICENSE .clang-format DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
 install(DIRECTORY licenses provenance docs DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib)
 install(DIRECTORY tools/ DESTINATION ${CMAKE_INSTALL_DATADIR}/mathlib/tools
     PATTERN "__pycache__" EXCLUDE)

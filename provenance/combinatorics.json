@@ -25,5 +25,5 @@
     "Added factorial, double factorial, multinomial, parity and checked integer power utilities; independently tested exact identities and overflow boundaries.",
     "Dual preserves its bounded host/device indexing; callers bridge exponent vectors explicitly rather than assuming flat layout compatibility."
   ],
-  "license_note": "No license notices present in these donor files; no blanket license assigned."
+  "license_note": "The original donor files contained no license notices. The mathlib implementation is distributed under the Boost Software License 1.0."
 }

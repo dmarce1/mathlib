@@ -2,7 +2,7 @@
 
 A standalone, header-only C++23 library assembled from the reusable mathematics
 in Euler, CosmicTiger, OctoTiger, DG, FMMGR, neural-network-fun, astrolib and libeos.
-This is the first extraction batch. The original projects remain unchanged.
+Mathlib is distributed under the [Boost Software License 1.0](LICENSE).
 
 **AI assistants using mathlib in any project** should read the
 [contribution memo](docs/contributing.md).
@@ -186,8 +186,8 @@ families use recurrence-based construction rather than the old inverse
 Vandermonde moment solve. Interpolation preserves the donor families while
 making bounds and physical derivative scaling explicit. Extraction changes,
 source revisions when available, and exact working-copy hashes are recorded in
-[provenance](provenance/README.md). [NOTICE.md](NOTICE.md) preserves the known
-license scope; no new blanket license has been assigned.
+[provenance](provenance/README.md). [NOTICE.md](NOTICE.md) records source
+credits and the scope of the Boost Software License.
 
 Flat coefficient order is deliberately not assumed interchangeable. DG and
 the common multi-index utility use lexicographic order, with the final axis

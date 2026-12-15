@@ -1,6 +1,8 @@
 # Extraction provenance
 
-The JSON manifests record the exact source snapshots used for the first batch:
+The JSON manifests record source snapshots used by mathlib. The
+[Boost Software License 1.0](../LICENSE) covers mathlib. Source notices
+describe the original files at the time of extraction.
 
 * [algebra.json](algebra.json): Euler scalar/vector/matrix/eigensystem/Dual and
   tests, CosmicTiger ancestry, and FMMGR Taylor operation reconciliation.
