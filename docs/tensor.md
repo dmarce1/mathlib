@@ -186,6 +186,31 @@ column matches its first. A mixed tensor therefore requires two vectors.
 The vectors and block must agree in dimension, element type and index convention.
 Use `composeTensor(s, v)` to prepend a single component to a vector.
 
+## Decomposing a tensor
+
+`decomposeTensor` splits off coordinate zero and returns a tuple of values
+in the argument order of `composeTensor`. For a symmetric spacetime metric
+the result is a scalar, a spatial covector and a compact spatial metric.
+
+```cpp
+using SpacetimeMetric = Tensor<double, 4, Variances{Covariant, Covariant}, Symmetric>;
+
+constexpr SpacetimeMetric reassemble(SpacetimeMetric const &g) {
+    auto const [g00, g0i, gij] = decomposeTensor(g);
+    return composeTensor(g00, g0i, gij);
+}
+```
+
+Here `g00` is a `double`, `g0i[p]` is `g[0, p+1]`, and `gij[p, q]` is
+`g[p+1, q+1]`. The 3×3 block stores six independent components.
+
+The input type determines how many values you get. For dense tensors and
+other symmetry constraints, use `auto [s, row, column, block] = decomposeTensor(t);`.
+The two borders retain their respective variances even when their values
+happen to match. The block is dense because a constraint such as zero trace
+may cease to hold after removing the first coordinate. For a vector, use
+`auto [first, tail] = decomposeTensor(v);`. The input dimension must be at least two.
+
 ## Inverting a rank-two tensor
 
 For a tensor with ordered slots `(a, b)`, the inverse has slots

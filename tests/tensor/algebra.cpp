@@ -96,6 +96,8 @@ static_assert(conversions());
 
 template <class... Parts>
 concept Composable = requires(Parts const &...parts) { composeTensor(parts...); };
+template <class T>
+concept Decomposable = requires(T const &input) { decomposeTensor(input); };
 
 using UpperVector = Tensor<double, 3, Variances{up}>;
 static_assert(Composable<double, UpperVector, Covector, Mixed>);
@@ -106,6 +108,8 @@ static_assert(!Composable<double, Covector, Cartesian>);
 static_assert(!Composable<double, Tensor<double, 2, 1>, Cartesian>);
 static_assert(!Composable<double, Cartesian, Cartesian>);
 static_assert(!Composable<Covector, Covector, Metric>);
+static_assert(!Decomposable<Tensor<double, 1, 1>> && !Decomposable<Tensor<double, 1, 2>>);
+static_assert(!Decomposable<Tensor<double, 4, 0>> && !Decomposable<Tensor<double, 4, 3>>);
 
 constexpr bool composition() {
     Tensor<double, 3, 0> corner;
@@ -144,6 +148,46 @@ constexpr bool composition() {
     return true;
 }
 static_assert(composition());
+
+constexpr bool decomposition() {
+    Tensor<double, 4, Variances{down, down}, Normalized> g;
+    int value = -5;
+    for (auto &component : g) {
+        component = value++;
+    }
+    auto [g00, g0i, gij] = decomposeTensor(g);
+    static_assert(std::same_as<decltype(g00), double>);
+    static_assert(std::same_as<decltype(g0i), Covector>);
+    static_assert(std::same_as<decltype(gij), Tensor<double, 3, Variances{down, down}, Symmetric>>);
+    static_assert(gij.size == 6);
+    auto const restored = composeTensor(g00, g0i, gij);
+    if (g00 != g[0, 0] || !std::equal(g.begin(), g.end(), restored.begin())) {
+        return false;
+    }
+    for (int p = 0; p < 3; ++p) {
+        if (g0i[p] != g[0, p + 1]) {
+            return false;
+        }
+        for (int q = 0; q < 3; ++q) {
+            if (gij[p, q] != g[p + 1, q + 1]) {
+                return false;
+            }
+        }
+    }
+
+    Covector const a(Vector<double, 3>{1, 2, 3});
+    UpperVector const b(Vector<double, 3>{4, 5, 6});
+    auto [corner, row, column, block] = decomposeTensor(composeTensor(-9, b, a, Mixed(values)));
+    static_assert(std::same_as<decltype(row), UpperVector> && std::same_as<decltype(column), Covector>);
+    static_assert(std::same_as<decltype(block), Mixed>);
+    auto [first, tail] = decomposeTensor(composeTensor(7, b));
+    static_assert(std::same_as<decltype(tail), UpperVector>);
+    return corner == -9 && std::equal(row.begin(), row.end(), b.begin()) &&
+        std::equal(column.begin(), column.end(), a.begin()) &&
+        std::equal(block.begin(), block.end(), Mixed(values).begin()) && first == 7 &&
+        std::equal(tail.begin(), tail.end(), b.begin());
+}
+static_assert(decomposition());
 
 void checkIdentity(auto const &a) {
     for (int row = 0; row < a.dimension; ++row) {
@@ -260,6 +304,9 @@ void testCompactInverse() {
     f[0, 0] = 1;
     f[0, 1] = 2;
     f[1, 0] = 3;
+    auto const [corner, row, column, block] = decomposeTensor(f);
+    test::check(corner == 1 && row[0] == 2 && column[0] == 3 && block[0, 0] == -1,
+        "split independent borders and reconstruct the dependent diagonal");
     auto const inv = inverse(f);
     static_assert(std::same_as<decltype(inv), Tensor<double, 2, 2> const>);
     checkIdentity(Tensor(f(i, k) * inv(k, j)));

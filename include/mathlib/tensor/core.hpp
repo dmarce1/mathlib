@@ -794,6 +794,15 @@ template <class S, int D>
 Tensor(SymmetricMatrix<S, D> const &) -> Tensor<S, D, 2, tensor_detail::Symmetric>;
 
 namespace tensor_detail {
+    template <auto Shape>
+    consteval auto borderShape(size_t slot) {
+        if constexpr (std::integral<decltype(Shape)>) {
+            return 1;
+        } else {
+            return Variances{Shape.slots[slot]};
+        }
+    }
+
     template <auto Block, auto Edge>
     consteval bool matchesBorder(size_t slot) {
         if constexpr (rankOf(Block) != 2 || rankOf(Edge) != 1) {
@@ -855,6 +864,48 @@ constexpr auto composeTensor(std::type_identity_t<S> const &corner, Tensor<S, D,
         return result;
     } else {
         return composeTensor(corner, edge, edge, block);
+    }
+}
+
+/// Split off coordinate zero, returning the arguments of composeTensor in order.
+template <class S, int D, auto Shape, class Symmetry>
+    requires(D > 1 && tensor_detail::rankOf(Shape) == 1)
+constexpr auto decomposeTensor(Tensor<S, D, Shape, Symmetry> const &input) {
+    std::tuple<S, Tensor<S, D - 1, Shape>> result;
+    auto &[first, tail] = result;
+    first = input[0];
+    for (int p = 1; p < D; ++p) {
+        tail[p - 1] = input[p];
+    }
+    return result;
+}
+
+/// A symmetric tensor has one shared border. Otherwise keep the row and column separately.
+template <class S, int D, auto Shape, class Symmetry>
+    requires(D > 1 && tensor_detail::rankOf(Shape) == 2)
+constexpr auto decomposeTensor(Tensor<S, D, Shape, Symmetry> const &input) {
+    using Row = Tensor<S, D - 1, tensor_detail::borderShape<Shape>(1)>;
+    if constexpr (tensor_detail::fullSymmetric<D, Symmetry>()) {
+        std::tuple<S, Row, Tensor<S, D - 1, Shape, tensor_detail::Symmetric>> result;
+        auto &[corner, edge, block] = result;
+        // The packed upper triangle starts with the entire first row.
+        corner = *input.begin();
+        std::copy_n(input.begin() + 1, D - 1, edge.begin());
+        std::copy(input.begin() + D, input.end(), block.begin());
+        return result;
+    } else {
+        using Column = Tensor<S, D - 1, tensor_detail::borderShape<Shape>(0)>;
+        std::tuple<S, Row, Column, Tensor<S, D - 1, Shape>> result;
+        auto &[corner, row, column, block] = result;
+        corner = input[0, 0];
+        for (int p = 1; p < D; ++p) {
+            row[p - 1] = input[0, p];
+            column[p - 1] = input[p, 0];
+            for (int q = 1; q < D; ++q) {
+                block[p - 1, q - 1] = input[p, q];
+            }
+        }
+        return result;
     }
 }
 
