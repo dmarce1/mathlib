@@ -34,6 +34,14 @@ static_assert(sizeof(S) == 6 * sizeof(double) && sizeof(B) == 3 * sizeof(double)
 static_assert(Tensor<double, 3, 2, TraceFree>::size == 8);
 static_assert(Tensor<double, 1, 2, Alternating>::size == 0);
 static_assert(std::is_convertible_v<decltype(std::declval<Dense &>()(i, j)), Q>);
+using Source = decltype(std::declval<Dense &>()(i, j));
+using Target = decltype(std::declval<S &>()(i, j));
+using Projected = decltype(enforceSymmetry(std::declval<Source>()));
+static_assert(!std::is_assignable_v<S &, Source> && !std::is_assignable_v<S &, Projected>);
+static_assert(!std::is_assignable_v<S &, decltype(assumeSymmetry(std::declval<Source>()))>);
+static_assert(std::is_assignable_v<Target, Projected>);
+static_assert(!std::is_assignable_v<decltype(std::declval<S &>()(i, k)), Projected>);
+static_assert(!std::is_assignable_v<decltype(std::declval<S const &>()(i, j)), Projected>);
 
 static_assert(std::is_same_v<decltype(Q{}[0, 1]), double>);
 static_assert(std::is_same_v<decltype(Q{}(0, 1)), double>);
@@ -63,17 +71,35 @@ constexpr bool defaultSymmetry() {
     Q const q = a(i, j);
     Q const assumed = assumeSymmetry(a(i, j));
     Q assigned;
-    assigned = a(i, j);
+    assigned(i, j) = a(i, j);
     for (size_t p = 0; p < Q::size; ++p) {
         if (q.begin()[p] != assumed.begin()[p] || assigned.begin()[p] != assumed.begin()[p]) {
             return false;
         }
     }
     S s = a(i, j);
-    s = s(i, k) * s(k, j);
+    s(i, j) = s(i, k) * s(k, j);
     return q[1, 0] == 5 && q[2, 2] == -6 && s[0, 0] == 29 && s[0, 1] == 30;
 }
 static_assert(defaultSymmetry());
+
+constexpr bool indexedSymmetry() {
+    auto const a = source();
+    S x, y;
+    x(i, j) = assumeSymmetry(a(j, i));
+    y(i, j) = x(i, j);
+    if (y[0, 1] != -3 || y[1, 0] != -3) {
+        return false;
+    }
+    y(i, j) += enforceSymmetry(a(i, j));
+    y(i, j) -= assumeSymmetry(a(j, i));
+    y(i, j) *= 6.;
+    y(i, j) /= 3.;
+    B b;
+    b(j, i) = enforceSymmetry(a(i, j));
+    return y[1, 0] == 2 && b[0, 1] == -4 && b[1, 0] == 4;
+}
+static_assert(indexedSymmetry());
 
 void testDecomposition() {
     auto a = source();
@@ -117,7 +143,7 @@ void testComponentWrites() {
     test::check(b(0, 2) == -3, "reflected alternating write");
     test::check(b(2, 1) == 3, "alternating proxy assignment");
     test::throws<std::logic_error>([&] { b(1, 1) = 1; }, "write to zero component");
-    b = enforceSymmetry(-b(i, j));
+    b(i, j) = enforceSymmetry(-b(i, j));
     test::check(b(2, 0) == -3, "aliased projection");
 }
 

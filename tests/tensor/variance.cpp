@@ -77,6 +77,42 @@ constexpr bool constantContractions() {
 }
 static_assert(constantContractions());
 
+constexpr bool scalarTensors() {
+    using Scalar = Tensor<double, 3, Variances{}>;
+    static_assert(sizeof(Scalar) == sizeof(double));
+    static_assert(std::same_as<decltype(std::declval<Scalar &>()()), double &>);
+    static_assert(std::same_as<decltype(std::declval<Scalar const &>()()), double const &>);
+    static_assert(std::same_as<decltype(Scalar{}()), double>);
+    static_assert(!std::is_convertible_v<Scalar const &, double &>);
+    static_assert(!std::is_convertible_v<Scalar &&, double &>);
+    static_assert(!std::is_assignable_v<Scalar &, LowerIndex>);
+    static_assert(!std::is_assignable_v<Covector &, double>);
+    Scalar a = 2.;
+    Scalar const b = 4;
+    double &ref = a;
+    ++ref;
+    a += 2;
+    a -= 1.;
+    a *= b;
+    a /= 2;
+    if (a != 8 || 1 / a != 0.125 || a + b != 12 || b() != 4) {
+        return false;
+    }
+    a() = 2.;
+    Covector x, y;
+    x[0] = 6;
+    y(i) = a * (x(i) + x(i) / b) - x(i) * a();
+    Mixed m;
+    m(i, J) = a * delta(i, J);
+    a = m(i, I);
+    Tensor<double, 3, 0> c = 1.;
+    c() = m(i, I);
+    c = a - 2 * b;
+    c += m(i, I);
+    return y[0] == 3 && m[2, 2] == 2 && a == 6 && c() == 4 && c[] == 4;
+}
+static_assert(scalarTensors());
+
 void testTaggedAccess() {
     Mixed x;
     x[0, 1] = 5;

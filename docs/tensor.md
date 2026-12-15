@@ -68,6 +68,30 @@ static_assert(varianceExample());
 
 Free labels retain their variance under permutation. For example, `transpose(J,i) = t(i,J)` requires an upper slot followed by a lower slot. The static member `shape.slots` gives the ordered variances of a typed tensor, while `valence.covariance` and `valence.contravariance` give their counts.
 
+## Rank-zero tensors
+
+`Tensor<double, 3, Variances{}>` and `Tensor<double, 3, 0>` each store one
+`double`. Use the tensor directly in arithmetic, as a scale factor, or as
+the destination of a complete contraction. Both `a()` and `a[]` also give
+access to the stored scalar. Use either spelling when a function template
+needs to deduce the scalar type.
+
+```cpp
+constexpr bool scalarExample() {
+    Tensor<double, 3, Variances{}> a = 2.;
+    Covector x, y;
+    UpperVector v;
+    x[1] = 3.;
+    v[1] = 4.;
+    y(i) = a * x(i);
+    a = y(i) * v(I);
+    a /= 2.;
+    a() += 1.;
+    return a == 13.;
+}
+static_assert(scalarExample());
+```
+
 ## Kronecker delta and Levi-Civita symbol
 
 Declare your own names for the two stateless types. To migrate a symmetry
@@ -266,7 +290,61 @@ A mixed tensor admits a direct trace. A tensor with two lower slots requires an 
 
 Inside a `TensorSymmetry` declaration the symbolic labels on `A` name positions. The same `A(I,J) + A(J,I)` specification works for two lower or two upper slots. It cannot exchange a lower slot with an upper one. Riemann and Weyl storage require all four slots to have the same variance. Raise a slot by contracting with the inverse metric to obtain a mixed dense tensor.
 
-An indexed assignment aligns labels, so `x(I,J) = x(J,I)` transposes safely. A newly materialized tensor takes its slot order from its expression. The expression `x(J,I)` alone renames the axes. Expressions reference their operands, so keep the operands alive until evaluation.
+## Indexed assignment
+
+When assigning an expression with free indices to an existing tensor, write
+each free label once on the left of `=`, `+=` or `-=`. This applies to dense
+and compact tensors, including expressions wrapped in `assumeSymmetry` or
+`enforceSymmetry`. The labels must match exactly, including case. Their order
+on the left determines which component goes in each slot.
+
+For example, `x(i, j) = y(j, i);` transposes a Cartesian matrix, while
+`x(i, j) = y(i, j);` copies it. The compiler rejects `x = y(j, i);` and
+`x(i, j) = y(i, k);`. A contraction can leave labels in any order.
+`result(K, i, j) = d(i, j, l) * h(L, K);` puts the free upper index first
+before applying the destination symmetry.
+
+Construction still takes its slot order from the expression, as in
+`Tensor result = y(j, i);`. This renames the axes. Whole-tensor copies,
+`h = inverse(g);`, and scalar contractions have no free labels to align.
+Expressions reference their operands, so keep the operands alive until
+evaluation.
+
+## Compound assignments
+
+Use indexed `+=` and `-=` for expressions. Whole tensors of the same type can
+also be added or subtracted directly. Use `*=` and `/=` with a scalar. Each
+stored entry is updated once. Expressions are evaluated before modifying
+the destination, so contractions may read that same tensor. Numeric component
+updates such as `g[0, 1] += 1.` obey the usual restrictions on dependent entries.
+
+```cpp
+using Flux = Tensor<double, 3, Variances{Contravariant, Covariant, Covariant},
+    TensorSymmetry<A(K, I, J) + A(K, J, I)>>;
+
+Flux deltaTerms(Covector const &a, Covector const &z) {
+    Flux result;
+    result(K, i, j) += 0.5 * delta(K, i) * a(j);
+    result(K, i, j) += 0.5 * delta(K, j) * a(i);
+    result(K, i, j) -= delta(K, i) * z(j);
+    result(K, i, j) -= delta(K, j) * z(i);
+    return result;
+}
+```
+
+An individual increment can lack the symmetry of the final sum. For a compact
+tensor with nonintegral elements, `+=` and `-=` project each bare expression
+using `enforceSymmetry`. Here the two lower slots are averaged for each
+increment. Together the two half-weighted terms yield
+½(δᴷᵢ aⱼ + δᴷⱼ aᵢ). Equivalently, replace the two additions with
+`result(K, i, j) += enforceSymmetry(delta(K, i) * a(j));`. The projection already
+supplies the factor of ½. A scalar multiplying a delta is held until a
+tensor supplies its dimension.
+
+Use `result(K, i, j) += assumeSymmetry(expr)` to skip projection when the increment
+already has the required symmetry. Plain `=` and construction still default
+to assuming symmetry. For integral components, fractional projection is
+unavailable, so supply increments that already have the declared symmetry.
 
 ## Declaring a symmetry
 
@@ -293,7 +371,7 @@ The symmetric sum has trace twice the input trace. Divide it by two before subtr
 | Fully symmetric rank three | 10 |
 | Rank-three Young shape (2,1) | 8 |
 
-When constructing or assigning a compact tensor, a bare expression defaults to
+When constructing a compact tensor or using indexed `=`, a bare expression defaults to
 `assumeSymmetry(expr)`. Only the independent components are evaluated. The
 library trusts the declared symmetry without checking it. Use
 `enforceSymmetry(expr)` to project arbitrary input. For example, if `x[0, 1]`

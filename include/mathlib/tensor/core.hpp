@@ -23,6 +23,8 @@ template <class T, int Rows, int Cols>
 class Matrix;
 template <class T, int D>
 class SymmetricMatrix;
+template <class T>
+struct IsAutoExpand;
 
 // The slot and expression machinery descends from astrolib/srhd, fb68ffb.
 namespace tensor_detail {
@@ -142,13 +144,12 @@ namespace tensor_detail {
         template <auto Shape>
         static constexpr bool matchesShape = matches<Shape, MyTags...>();
         static constexpr size_t size = power(dimension, rank);
-        static constexpr bool writable = std::is_lvalue_reference_v<result_type> &&
-            std::is_assignable_v<result_type, value_type>;
+        static constexpr bool writable = requires(Handle h) { h.owner; };
         constexpr Expression(Expression const &) = default;
         constexpr Expression &operator=(Expression const &other)
             requires(writable)
         {
-            return this->template operator= <Handle, MyTags...>(other);
+            return this->template operator=<Expression>(other);
         }
         constexpr auto value(std::array<size_t, rank> const &idx) const {
             return [&]<size_t... P>(std::index_sequence<P...>) {
@@ -176,34 +177,35 @@ namespace tensor_detail {
         {
             return value({});
         }
-        constexpr auto &operator+=(auto const &other)
-            requires(writable)
-        {
-            return *this = *this + other;
+        template <class E>
+            requires requires(E const &e) { Handle::template evaluate<false>(e); }
+        constexpr Expression &operator=(E const &other) {
+            this->owner = Handle::template evaluate<false>(other);
+            return *this;
         }
-        constexpr auto &operator-=(auto const &other)
-            requires(writable)
-        {
-            return *this = *this - other;
+        template <class E>
+            requires requires(E const &e) { Handle::template evaluate<Handle::projectIncrement>(e); }
+        constexpr Expression &operator+=(E const &other) {
+            this->owner += Handle::template evaluate<Handle::projectIncrement>(other);
+            return *this;
         }
-        constexpr auto &operator*=(auto const &other)
-            requires(writable)
-        {
-            return *this = *this * other;
+        template <class E>
+            requires requires(E const &e) { Handle::template evaluate<Handle::projectIncrement>(e); }
+        constexpr Expression &operator-=(E const &other) {
+            this->owner -= Handle::template evaluate<Handle::projectIncrement>(other);
+            return *this;
         }
-        constexpr auto &operator/=(auto const &other)
-            requires(writable)
-        {
-            return *this = *this / other;
+        template <class T>
+            requires requires(Handle h, T const &x) { h.owner *= x; }
+        constexpr Expression &operator*=(T const &scalar) {
+            this->owner *= scalar;
+            return *this;
         }
-        template <typename OtherHandle, typename... OtherTags>
-        constexpr Expression &operator=(
-            Expression<dimension, OtherHandle, OtherTags...> const &other)
-            requires(writable && same<MyTags...>(std::tuple<OtherTags...>{}));
-        template <char... C>
-            requires(writable && DeltaLabels<C...> && same<MyTags...>(free<SymbolIndex<C>...>()))
-        constexpr Expression &operator=(Delta<C...> symbol) {
-            return *this = bindDelta<dimension>(symbol);
+        template <class T>
+            requires requires(Handle h, T const &x) { h.owner /= x; }
+        constexpr Expression &operator/=(T const &scalar) {
+            this->owner /= scalar;
+            return *this;
         }
         template <int, typename... Ts, typename H>
         friend constexpr auto makeExpression(H &&handle, std::tuple<Ts...>);
@@ -212,43 +214,6 @@ namespace tensor_detail {
         constexpr Expression(Handle &&handle)
           : base_type(std::forward<Handle>(handle)) {}
     };
-
-    template <int dimension_, typename Handle, typename... MyTags>
-    template <typename OtherHandle, typename... OtherTags>
-    constexpr Expression<dimension_, Handle, MyTags...> &
-    Expression<dimension_, Handle, MyTags...>::operator=(
-        Expression<dimension, OtherHandle, OtherTags...> const &other)
-        requires(writable && same<MyTags...>(std::tuple<OtherTags...>{}))
-    {
-        std::array<value_type, size> buffer;
-        {
-            auto it = buffer.begin();
-            auto const read = [&](auto const &self, std::integral auto... idx) {
-                if constexpr (sizeof...(idx) == rank) {
-                    *it++ = other(std::tuple(Slot<Key<MyTags>>(idx)...));
-                } else {
-                    for (int i = 0; i < dimension; ++i) {
-                        self(self, idx..., i);
-                    }
-                }
-            };
-            read(read);
-        }
-        {
-            auto it = buffer.cbegin();
-            auto const write = [&](auto const &self, std::integral auto... idx) {
-                if constexpr (sizeof...(idx) == rank) {
-                    (*this)(std::tuple(Slot<Key<MyTags>>(idx)...)) = *it++;
-                } else {
-                    for (int i = 0; i < dimension; ++i) {
-                        self(self, idx..., i);
-                    }
-                }
-            };
-            write(write);
-        }
-        return *this;
-    }
 
     template <int dimension, typename Handle, typename... Tags>
     constexpr auto operator+(Expression<dimension, Handle, Tags...> tensor) {
@@ -334,20 +299,26 @@ namespace tensor_detail {
         }
     }
 
-    template <int D, class F, class... Tags, class S>
-        requires std::is_arithmetic_v<S>
+    template <class>
+    inline constexpr bool scalarTensor = false;
+
+    template <class S>
+    concept Scalar = std::is_arithmetic_v<S> || IsAutoExpand<S>::value || scalarTensor<S>;
+
+    template <int D, class F, class... Tags, Scalar S>
+        requires requires(typename Expression<D, F, Tags...>::value_type x, S s) { x * s; }
     constexpr auto operator*(Expression<D, F, Tags...> expr, S scalar) {
         return makeExpression<D, Tags...>(
             [expr, scalar]<class... Ts>(
                 std::tuple<Slot<Ts>...> const &idx) { return expr(idx) * scalar; });
     }
-    template <int D, class F, class... Tags, class S>
-        requires std::is_arithmetic_v<S>
+    template <int D, class F, class... Tags, Scalar S>
+        requires requires(typename Expression<D, F, Tags...>::value_type x, S s) { x * s; }
     constexpr auto operator*(S scalar, Expression<D, F, Tags...> expr) {
         return expr * scalar;
     }
-    template <int D, class F, class... Tags, class S>
-        requires std::is_arithmetic_v<S>
+    template <int D, class F, class... Tags, Scalar S>
+        requires requires(typename Expression<D, F, Tags...>::value_type x, S s) { x / s; }
     constexpr auto operator/(Expression<D, F, Tags...> expr, S scalar) {
         return makeExpression<D, Tags...>(
             [expr, scalar]<class... Ts>(
@@ -399,6 +370,40 @@ namespace tensor_detail {
         return deltaProduct<false>(symbol, expr);
     }
 
+    // Keep the scale until a tensor supplies the dimension and any contracted labels.
+    template <class S, char... C>
+    struct ScaledDelta {
+        S factor;
+    };
+
+    template <int D, class S, char... C>
+    constexpr auto bindDelta(ScaledDelta<S, C...> symbol) {
+        return bindDelta<D>(Delta<C...>{}) * symbol.factor;
+    }
+
+    template <Scalar S, char... C>
+        requires DeltaLabels<C...>
+    constexpr auto operator*(S factor, Delta<C...>) {
+        return ScaledDelta<S, C...>{factor};
+    }
+    template <Scalar S, char... C>
+        requires DeltaLabels<C...>
+    constexpr auto operator*(Delta<C...> symbol, S factor) {
+        return factor * symbol;
+    }
+    template <class S, char... C, int D, class F, class... Tags>
+    constexpr auto operator*(ScaledDelta<S, C...> symbol, Expression<D, F, Tags...> expr)
+        requires requires { (Delta<C...>{} * expr) * symbol.factor; }
+    {
+        return (Delta<C...>{} * expr) * symbol.factor;
+    }
+    template <class S, char... C, int D, class F, class... Tags>
+    constexpr auto operator*(Expression<D, F, Tags...> expr, ScaledDelta<S, C...> symbol)
+        requires requires { (expr * Delta<C...>{}) * symbol.factor; }
+    {
+        return (expr * Delta<C...>{}) * symbol.factor;
+    }
+
     template <char... C, int D, class F, class... Tags>
         requires(DeltaLabels<C...> && same<Tags...>(free<SymbolIndex<C>...>()))
     constexpr auto operator+(Delta<C...> symbol, Expression<D, F, Tags...> expr) {
@@ -424,6 +429,17 @@ namespace tensor_detail {
     struct Conversion {
         E source;
     };
+
+    template <class>
+    inline constexpr bool indexedSource = false;
+    template <int D, class F, class... Tags>
+    inline constexpr bool indexedSource<Expression<D, F, Tags...>> = true;
+    template <class E, bool Project>
+    inline constexpr bool indexedSource<Conversion<E, Project>> = true;
+    template <char... C>
+    inline constexpr bool indexedSource<Delta<C...>> = true;
+    template <class S, char... C>
+    inline constexpr bool indexedSource<ScaledDelta<S, C...>> = true;
 
     template <class S, size_t D, size_t R, class Symmetry>
     struct Storage {
@@ -453,6 +469,7 @@ namespace tensor_detail {
         }
 
         struct Reference {
+            using value_type = S;
             Storage &owner;
             Position pos;
             constexpr operator S() const {
@@ -471,6 +488,26 @@ namespace tensor_detail {
                 }
                 owner.data[map.columns[first]] = pos.sign == map.weights[first] ? value : -value;
                 return *this;
+            }
+            constexpr Reference &operator+=(auto const &x) {
+                S value = *this;
+                value += x;
+                return *this = value;
+            }
+            constexpr Reference &operator-=(auto const &x) {
+                S value = *this;
+                value -= x;
+                return *this = value;
+            }
+            constexpr Reference &operator*=(auto const &x) {
+                S value = *this;
+                value *= x;
+                return *this = value;
+            }
+            constexpr Reference &operator/=(auto const &x) {
+                S value = *this;
+                value /= x;
+                return *this = value;
             }
         };
         constexpr auto access(auto const &idx) {
@@ -597,6 +634,62 @@ class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape)
     }
     using Base = tensor_detail::Storage<S, D, R, Symmetry>;
     static constexpr bool dense = std::is_void_v<Symmetry>;
+    template <class... Tags>
+    struct Indexed {
+        Tensor &owner;
+        static constexpr bool projectIncrement = !dense && !std::is_integral_v<S>;
+
+        template <class... Ts>
+        constexpr decltype(auto) operator()(
+            std::tuple<tensor_detail::Slot<Ts>...> const &idx) const {
+            using namespace tensor_detail;
+            if constexpr (dense) {
+                return owner[int(std::get<Slot<Key<Tags>>>(idx))...];
+            } else {
+                return std::as_const(owner)[int(std::get<Slot<Key<Tags>>>(idx))...];
+            }
+        }
+
+        // Read in destination label order before projection or any aliased writes.
+        template <bool Project, class F, class... Other>
+            requires(tensor_detail::same<Tags...>(std::tuple<Other...>{}))
+        static constexpr Tensor evaluate(tensor_detail::Expression<D, F, Other...> const &expr) {
+            auto const ordered = tensor_detail::makeExpression<D, Tags...>(
+                [&expr](auto const &idx) { return expr(idx); });
+            if constexpr (Project) {
+                return Tensor(enforceSymmetry(ordered));
+            } else {
+                return Tensor(ordered);
+            }
+        }
+
+        template <bool Project, class Symbol>
+            requires requires(Symbol s) { evaluate<Project>(tensor_detail::bindDelta<D>(s)); }
+        static constexpr Tensor evaluate(Symbol const &symbol) {
+            return evaluate<Project>(tensor_detail::bindDelta<D>(symbol));
+        }
+
+        template <bool, class E, bool Project>
+            requires(!dense && (!Project || projectIncrement) &&
+                requires(E const &e) { evaluate<Project>(e); })
+        static constexpr Tensor evaluate(tensor_detail::Conversion<E, Project> const &input) {
+            return evaluate<Project>(input.source);
+        }
+    };
+
+    // An implicit converting constructor must not discard the free labels on assignment.
+    template <class E>
+    static constexpr bool needsIndices = R > 0 && tensor_detail::indexedSource<E>;
+
+    // Evaluate rank-zero expressions and component proxies before changing any entry.
+    template <class T>
+    static constexpr auto scaleFactor(T const &scalar) {
+        if constexpr (requires { static_cast<typename T::value_type>(scalar); }) {
+            return static_cast<typename T::value_type>(scalar);
+        } else {
+            return scalar;
+        }
+    }
     static constexpr auto coordinates(std::integral auto... args) {
         std::array<size_t, R> idx{static_cast<size_t>(args)...};
 #ifndef NDEBUG
@@ -617,6 +710,9 @@ public:
     static constexpr auto valence = tensor_detail::valenceOf<Shape>();
     using Base::size;
     constexpr Tensor() = default;
+    constexpr Tensor(S const &value)
+        requires(R == 0 && dense)
+      : Base{{value}} {}
 
     /// Import components in the variance specified by the destination tensor.
     template <class Derived>
@@ -684,18 +780,12 @@ public:
     constexpr Tensor(tensor_detail::Conversion<E, Project> const &input) {
         this->load(input);
     }
-    template <char... C>
-        requires(tensor_detail::DeltaLabels<C...> &&
-            decltype(tensor_detail::bindDelta<D>(
-                tensor_detail::Delta<C...>{}))::template matchesShape<Shape>)
-    constexpr Tensor(tensor_detail::Delta<C...> symbol)
+    template <class Symbol>
+        requires requires(Symbol s) {
+            requires decltype(tensor_detail::bindDelta<D>(s))::template matchesShape<Shape>;
+        }
+    constexpr Tensor(Symbol symbol)
       : Tensor(tensor_detail::bindDelta<D>(symbol)) {}
-    template <class E, bool Project>
-        requires(!dense && E::dimension == D && E::template matchesShape<Shape> &&
-            (!Project || !std::is_integral_v<S>) )
-    constexpr Tensor &operator=(tensor_detail::Conversion<E, Project> const &input) {
-        return *this = Tensor(input);
-    }
     template <class F, class... Tags>
         requires(tensor_detail::matches<Shape, Tags...>())
     constexpr Tensor(tensor_detail::Expression<D, F, Tags...> const &expr) {
@@ -706,6 +796,61 @@ public:
         } else {
             this->load(tensor_detail::Conversion<decltype(expr), false>{expr});
         }
+    }
+
+    constexpr Tensor &operator+=(Tensor const &other) {
+        for (size_t p = 0; p < size; ++p) {
+            this->data[p] += other.data[p];
+        }
+        return *this;
+    }
+    constexpr Tensor &operator-=(Tensor const &other) {
+        for (size_t p = 0; p < size; ++p) {
+            this->data[p] -= other.data[p];
+        }
+        return *this;
+    }
+
+    template <class T>
+        requires(R == 0 && dense && requires(S &x, T const &y) { x += y; })
+    constexpr Tensor &operator+=(T const &value) {
+        this->data[0] += value;
+        return *this;
+    }
+    template <class T>
+        requires(R == 0 && dense && requires(S &x, T const &y) { x -= y; })
+    constexpr Tensor &operator-=(T const &value) {
+        this->data[0] -= value;
+        return *this;
+    }
+
+    template <class E>
+        requires needsIndices<E>
+    Tensor &operator=(E const &) = delete;
+    template <class E>
+        requires needsIndices<E>
+    Tensor &operator+=(E const &) = delete;
+    template <class E>
+        requires needsIndices<E>
+    Tensor &operator-=(E const &) = delete;
+
+    template <class T>
+        requires requires(S &x, T const &factor) { x *= factor; }
+    constexpr Tensor &operator*=(T const &scalar) {
+        auto const factor = scaleFactor(scalar);
+        for (auto &x : this->data) {
+            x *= factor;
+        }
+        return *this;
+    }
+    template <class T>
+        requires requires(S &x, T const &factor) { x /= factor; }
+    constexpr Tensor &operator/=(T const &scalar) {
+        auto const factor = scaleFactor(scalar);
+        for (auto &x : this->data) {
+            x /= factor;
+        }
+        return *this;
     }
 
     constexpr auto begin() {
@@ -732,12 +877,12 @@ public:
         return this->access(coordinates(idx...));
     }
     constexpr decltype(auto) operator()(std::integral auto... idx) &
-        requires(R > 0 && sizeof...(idx) == R)
+        requires(sizeof...(idx) == R)
     {
         return (*this)[idx...];
     }
     constexpr decltype(auto) operator()(std::integral auto... idx) const &
-        requires(R > 0 && sizeof...(idx) == R)
+        requires(sizeof...(idx) == R)
     {
         return (*this)[idx...];
     }
@@ -748,22 +893,18 @@ public:
         return this->access(coordinates(idx...));
     }
     constexpr S operator()(std::integral auto... idx) const &&
-        requires(R > 0 && sizeof...(idx) == R)
+        requires(sizeof...(idx) == R)
     {
         return (*this)[idx...];
     }
 
     template <class... Tags>
-        requires(accepts<Tags...>() && dense)
+        requires(R > 0 && accepts<Tags...>())
     constexpr auto operator()(Tags...) & {
-        using namespace tensor_detail;
-        return makeExpression<D, Bound<Tags>...>(
-            [this]<class... Other>(std::tuple<Slot<Other>...> const &idx) -> S & {
-                return (*this)[static_cast<int>(std::get<Slot<Key<Bound<Tags>>>>(idx))...];
-            });
+        return tensor_detail::makeExpression<D, Bound<Tags>...>(Indexed<Bound<Tags>...>{*this});
     }
     template <class... Tags>
-        requires(accepts<Tags...>())
+        requires(R > 0 && accepts<Tags...>())
     constexpr auto operator()(Tags...) const & {
         using namespace tensor_detail;
         return makeExpression<D, Bound<Tags>...>(
@@ -772,14 +913,35 @@ public:
             });
     }
     template <class... Tags>
-        requires((!std::integral<Tags> && ...))
+        requires(R > 0 && (!std::integral<Tags> && ...))
     auto operator()(Tags...) const && = delete;
-    constexpr operator S() const
+    constexpr operator S &() &
+        requires(R == 0 && dense)
+    {
+        return this->data[0];
+    }
+    constexpr operator S const &() const &
+        requires(R == 0 && dense)
+    {
+        return this->data[0];
+    }
+    constexpr operator S() const &
+        requires(R == 0 && !dense)
+    {
+        return (*this)[];
+    }
+    constexpr operator S() const &&
         requires(R == 0)
     {
-        return this->access(std::array<size_t, 0>{});
+        return (*this)[];
     }
 };
+
+namespace tensor_detail {
+    template <class S, int D, auto Shape, class Symmetry>
+    inline constexpr bool scalarTensor<Tensor<S, D, Shape, Symmetry>> =
+        rankOf(Shape) == 0 && Scalar<S>;
+}
 
 template <int D, class F, class... Tags>
 Tensor(tensor_detail::Expression<D, F, Tags...> const &)
