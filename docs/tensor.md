@@ -354,6 +354,36 @@ Construction still takes its slot order from the expression, as in
 Expressions reference their operands, so keep the operands alive until
 evaluation.
 
+## Mixing fixed coordinates and symbolic indices
+
+An integer fixes a slot and contributes no label to the expression. For a
+mixed tensor with one lower and one upper slot, `b(0, I)` is the first row
+and `b(i, 2)` is the third column. Each symbolic index still has the variance
+of its original slot. The integer can be a runtime variable. Its value is
+copied when the expression is formed.
+
+```cpp
+void setRow(Mixed &flux, int row, Mixed const &b, UpperVector const &beta,
+    InverseMetric const &h, Covector const &q, double alpha) {
+    flux(row, I) = -beta(L) * b(l, I) + alpha * h(I, N) * q(n);
+}
+```
+
+Only `I` is free. The two contractions sum over `L,l` and `N,n` separately.
+The inverse metric raises the index of `q`. A Kronecker delta needs one
+upper and one lower label, so `delta(I, N)` cannot do that job.
+
+Fixed coordinates work on either side of an assignment and in any slot.
+For example, `t(i, 1, I)` traces two slots while holding the middle one
+fixed. A contraction is read-only. A writable slice evaluates the right
+side before changing the destination, including when the two slices overlap.
+
+In compact storage, writing a row also changes its symmetry-related entries.
+Projection averages signed aliases within the slice only. Plain assignment
+takes the first representative in slice order. Forced zeros stay zero.
+If a component depends on a linear combination of stored entries, the write
+throws `std::logic_error` before changing any component.
+
 ## Compound assignments
 
 Use indexed `+=` and `-=` for expressions. Whole tensors of the same type can

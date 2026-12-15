@@ -1,6 +1,7 @@
 #include <concepts>
 #include <exception>
 #include <iostream>
+#include <stdexcept>
 #include <type_traits>
 #include <utility>
 
@@ -112,6 +113,114 @@ constexpr bool scalarTensors() {
     return y[0] == 3 && m[2, 2] == 2 && a == 6 && c() == 4 && c[] == 4;
 }
 static_assert(scalarTensors());
+
+using Row = decltype(std::declval<Mixed &>()(0, I));
+using ConstRow = decltype(std::declval<Mixed const &>()(0, I));
+static_assert(Accepts<Mixed, 0, I> && Accepts<Mixed, i, 2u>);
+static_assert(!Accepts<Mixed, 0, i> && !Accepts<Mixed, I, 1> && !Accepts<Mixed, i, 1, J>);
+static_assert(std::is_assignable_v<Row, UpperIndex> && !std::is_assignable_v<Row, LowerIndex>);
+static_assert(!std::is_assignable_v<ConstRow, UpperIndex>);
+static_assert(!std::invocable<Mixed &&, int, decltype(I)>);
+
+constexpr bool mixedCoordinates() {
+    Mixed b, flux;
+    UpperVector beta;
+    Covector q;
+    InverseMetric h;
+    Tensor<double, 3, Variances{}> alpha = 2.;
+    for (int p = 0; p < 3; ++p) {
+        beta[p] = p + 1;
+        q[p] = 2 - p;
+        for (int r = 0; r < 3; ++r) {
+            b[p, r] = 3 * p - r;
+            h[p, r] = p + r + 1;
+            flux[p, r] = 7;
+        }
+    }
+    int row = 1;
+    auto out = flux(row, I);
+    row = 2;
+    out = -beta(L) * b(l, I) + alpha * h(I, N) * q(n);
+    Tensor const column = std::as_const(flux)(i, row);
+    Tensor const selected = flux(1, I);
+    static_assert(std::same_as<decltype(column), Covector const>);
+    static_assert(std::same_as<decltype(selected), UpperVector const>);
+    for (int p = 0; p < 3; ++p) {
+        double expected = 0;
+        for (int r = 0; r < 3; ++r) {
+            expected += -beta[r] * b[r, p] + alpha * h[p, r] * q[r];
+        }
+        if (selected[p] != expected || flux[0, p] != 7 || flux[2, p] != 7 ||
+            column[p] != flux[p, row]) {
+            return false;
+        }
+    }
+    flux(0, I) = flux(1, I);
+    flux(0, I) += b(2, I);
+    flux(0, I) -= b(2, I);
+    flux(0, I) *= 4;
+    flux(0, I) /= 2;
+    Tensor<double, 3, Variances{down, down, up}> t;
+    t(i, 1, J) = b(i, J);
+    t(0, 2, I) = flux(0, I);
+    static_assert(!decltype(t(i, 1, I))::writable);
+    return t(i, 1, I) == b(i, I) && t[0, 2, 1] == 2 * selected[1] && t[1, 0, 2] == 0;
+}
+static_assert(mixedCoordinates());
+
+constexpr bool sliceAliasing() {
+    Tensor<double, 3, 2> a;
+    a[0, 0] = 1;
+    a[0, 1] = 2;
+    a[0, 2] = 3;
+    a[1, 0] = 4;
+    a[2, 0] = 5;
+    a(0, i) = a(i, 0);
+    Tensor<double, 3, 3> t;
+    t(i, 1, j) = a(i, j);
+    t(i, 1, j) = t(j, 1, i);
+    return t[2, 1, 0] == 5 && t[0, 1, 1] == 4 && t[0, 2, 1] == 0;
+}
+static_assert(sliceAliasing());
+
+constexpr bool compactSlices() {
+    using Pair = TensorSymmetry<A(I, J, K) + A(I, K, J)>;
+    using SkewPair = TensorSymmetry<A(I, J, K) - A(I, K, J)>;
+    Tensor<double, 3, Variances{up, down, down}, Pair> x;
+    Tensor<double, 3, Variances{up, down, down}, SkewPair> skew;
+    Lower a;
+    a[0, 1] = 5;
+    a[1, 0] = -3;
+    x(0, i, j) = a(i, j);
+    x(1, i, j) = enforceSymmetry(a(i, j));
+    x(1, i, j) += a(j, i);
+    x(1, i, j) *= 3;
+    x(1, i, j) /= 2;
+    x(I, 2, j) = delta(I, j);
+    skew(1, i, j) = enforceSymmetry(a(i, j));
+    skew(1, i, j) *= 2;
+    skew(2, 1, j) = a(1, j);
+    Metric g;
+    g(2, i) = x(1, 2, i);
+    return x[0, 1, 0] == 5 && x[1, 0, 1] == 3 && x[1, 1, 0] == 3 &&
+        x[0, 0, 2] == 1 && g[2, 1] == 1 && g[1, 2] == 1 && g[0, 0] == 0 &&
+        skew[1, 0, 1] == 8 && skew[1, 1, 0] == -8 && skew[1, 1, 1] == 0 &&
+        skew[2, 0, 1] == 3 && skew[2, 1, 0] == -3;
+}
+static_assert(compactSlices());
+
+void testSliceChecks() {
+    using TraceFree = TensorSymmetry<A(I, J) - delta(I, J) * A(K, K) / 3>;
+    Tensor<double, 3, Variances{down, up}, TraceFree> t;
+    UpperVector u;
+    u[0] = 7;
+    test::throws<std::logic_error>([&] { t(2, I) = u(I); }, "dependent component in slice");
+    test::check(t[2, 0] == 0, "failed slice assignment retains the original components");
+#ifndef NDEBUG
+    test::throws<std::out_of_range>([&] { t(-1, I); }, "negative fixed coordinate");
+    test::throws<std::out_of_range>([&] { std::as_const(t)(i, 3u); }, "fixed coordinate past end");
+#endif
+}
 
 void testTaggedAccess() {
     Mixed x;
@@ -225,6 +334,7 @@ void testCartesianLabels() {
 
 int main() {
     try {
+        testSliceChecks();
         testTaggedAccess();
         testFreeSlots();
         testTraces();

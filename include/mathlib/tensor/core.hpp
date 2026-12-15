@@ -468,6 +468,20 @@ namespace tensor_detail {
             return pos.sign == 1 ? value : -value;
         }
 
+        // A single signed storage column can be updated through any of its aliases.
+        static constexpr Position component(Position pos) {
+            auto const &map = Map::tables.reconstruction;
+            size_t const first = map.offsets[pos.index];
+            if (!pos.sign || first == map.offsets[pos.index + 1]) {
+                return {0, 0};
+            }
+            if (first + 1 != map.offsets[pos.index + 1] || map.divisors[pos.index] != 1 ||
+                (map.weights[first] != 1 && map.weights[first] != -1)) {
+                throw std::logic_error("Cannot write a dependent tensor component");
+            }
+            return {map.columns[first], pos.sign * int(map.weights[first])};
+        }
+
         struct Reference {
             using value_type = S;
             Storage &owner;
@@ -479,14 +493,11 @@ namespace tensor_detail {
                 return *this = static_cast<S>(other);
             }
             constexpr Reference &operator=(S value) {
-                auto const &map = Map::tables.reconstruction;
-                size_t const first = map.offsets[pos.index];
-                if (!pos.sign || first + 1 != map.offsets[pos.index + 1] ||
-                    map.divisors[pos.index] != 1 ||
-                    (map.weights[first] != 1 && map.weights[first] != -1)) {
-                    throw std::logic_error("Cannot write a zero or dependent tensor component");
+                auto const slot = component(pos);
+                if (!slot.sign) {
+                    throw std::logic_error("Cannot write a zero tensor component");
                 }
-                owner.data[map.columns[first]] = pos.sign == map.weights[first] ? value : -value;
+                owner.data[slot.index] = slot.sign == 1 ? value : -value;
                 return *this;
             }
             constexpr Reference &operator+=(auto const &x) {
@@ -634,9 +645,9 @@ class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape)
     }
     using Base = tensor_detail::Storage<S, D, R, Symmetry>;
     static constexpr bool dense = std::is_void_v<Symmetry>;
-    template <class... Tags>
+    template <class Owner, class... Tags>
     struct Indexed {
-        Tensor &owner;
+        Owner owner;
         static constexpr bool projectIncrement = !dense && !std::is_integral_v<S>;
 
         template <class... Ts>
@@ -653,10 +664,13 @@ class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape)
         // Read in destination label order before projection or any aliased writes.
         template <bool Project, class F, class... Other>
             requires(tensor_detail::same<Tags...>(std::tuple<Other...>{}))
-        static constexpr Tensor evaluate(tensor_detail::Expression<D, F, Other...> const &expr) {
+        static constexpr auto evaluate(tensor_detail::Expression<D, F, Other...> const &expr) {
             auto const ordered = tensor_detail::makeExpression<D, Tags...>(
                 [&expr](auto const &idx) { return expr(idx); });
-            if constexpr (Project) {
+            if constexpr (sizeof...(Tags) != R) {
+                using Buffer = Tensor<S, D, tensor_detail::expressionShape<Tags...>()>;
+                return tensor_detail::Conversion<Buffer, Project>{ordered};
+            } else if constexpr (Project) {
                 return Tensor(enforceSymmetry(ordered));
             } else {
                 return Tensor(ordered);
@@ -665,14 +679,14 @@ class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape)
 
         template <bool Project, class Symbol>
             requires requires(Symbol s) { evaluate<Project>(tensor_detail::bindDelta<D>(s)); }
-        static constexpr Tensor evaluate(Symbol const &symbol) {
+        static constexpr auto evaluate(Symbol const &symbol) {
             return evaluate<Project>(tensor_detail::bindDelta<D>(symbol));
         }
 
         template <bool, class E, bool Project>
             requires(!dense && (!Project || projectIncrement) &&
                 requires(E const &e) { evaluate<Project>(e); })
-        static constexpr Tensor evaluate(tensor_detail::Conversion<E, Project> const &input) {
+        static constexpr auto evaluate(tensor_detail::Conversion<E, Project> const &input) {
             return evaluate<Project>(input.source);
         }
     };
@@ -700,6 +714,163 @@ class Tensor : private tensor_detail::Storage<S, D, tensor_detail::rankOf(Shape)
         }
 #endif
         return idx;
+    }
+
+    template <class... Args>
+    static consteval auto sliceLabels() {
+        return std::tuple_cat(
+            std::conditional_t<std::integral<Args>, std::tuple<>, std::tuple<Bound<Args>>>{}...);
+    }
+    template <class... Args>
+    static consteval bool acceptsSlice() {
+        if constexpr (sizeof...(Args) != R || (std::integral<Args> && ...) ||
+            (!std::integral<Args> && ...)) {
+            return false;
+        } else {
+            size_t slot = 0;
+            auto const matchesSlot = [&]<class Arg>() {
+                size_t const p = slot++;
+                if constexpr (std::integral<Arg>) {
+                    return true;
+                } else if constexpr (std::integral<decltype(Shape)>) {
+                    return std::is_class_v<Arg>;
+                } else if constexpr (tensor_detail::Label<Bound<Arg>>::directed) {
+                    return Shape.slots[p] == tensor_detail::Label<Bound<Arg>>::variance;
+                } else {
+                    return false;
+                }
+            };
+            return (matchesSlot.template operator()<Args>() && ...) &&
+                tensor_detail::valid(sliceLabels<Args...>());
+        }
+    }
+
+    template <class Self, class... Args>
+    struct Slice {
+        static constexpr size_t rank = (size_t(!std::integral<Args>) + ...);
+        using Space = tensor_detail::Full<D, rank>;
+        Self &tensor;
+        std::tuple<Args...> args;
+
+        constexpr auto expand(typename Space::Coordinates const &free) const {
+            size_t p = 0;
+            auto const coordinate = [&]<class Arg>(Arg arg) -> size_t {
+                if constexpr (std::integral<Arg>) {
+                    return size_t(arg);
+                } else {
+                    return free[p++];
+                }
+            };
+            return std::apply([&](auto... arg) {
+                return std::array<size_t, R>{coordinate(arg)...};
+            }, args);
+        }
+        constexpr decltype(auto) operator[](std::integral auto... free) const {
+            auto const idx = expand({size_t(free)...});
+            if constexpr (dense) {
+                return tensor.access(idx);
+            } else {
+                return std::as_const(tensor).access(idx);
+            }
+        }
+
+        template <bool Project, class Read, class Update>
+        constexpr void update(Read read, Update apply) const {
+            if constexpr (dense) {
+                for (size_t p = 0; p < Space::size; ++p) {
+                    apply(tensor.access(expand(Space::decode(p))), read(p));
+                }
+            } else {
+                // Group signed aliases inside the slice before changing any component.
+                // A link is a signed one-based slice offset, with zero marking the end.
+                using Link = std::conditional_t<(Space::size <= 127), int8_t, std::ptrdiff_t>;
+                std::array<Link, Base::size> first{};
+                std::array<Link, Project ? Space::size : 0> next;
+                for (size_t p = Space::size; p-- > 0;) {
+                    auto const slot = Base::component(Base::Space::encode(expand(Space::decode(p))));
+                    if (!slot.sign) {
+                        continue;
+                    }
+                    if constexpr (Project) {
+                        next[p] = first[slot.index];
+                    }
+                    first[slot.index] = Link(slot.sign * std::ptrdiff_t(p + 1));
+                }
+                auto const offset = [](Link link) { return size_t(link > 0 ? link : -link) - 1; };
+                for (auto head : first) {
+                    if (!head) {
+                        continue;
+                    }
+                    auto const p = offset(head);
+                    auto value = read(p);
+                    if constexpr (Project) {
+                        size_t count = 1;
+                        for (auto link = next[p]; link; link = next[offset(link)]) {
+                            auto const term = read(offset(link));
+                            value += (link < 0) == (head < 0) ? term : -term;
+                            ++count;
+                        }
+                        if (count > 1) {
+                            value /= static_cast<S>(count);
+                        }
+                    }
+                    auto target = tensor.access(expand(Space::decode(p)));
+                    apply(target, value);
+                }
+            }
+        }
+        template <class E, bool Project>
+        constexpr void operator=(tensor_detail::Conversion<E, Project> const &rhs) {
+            update<Project>([&](size_t p) { return rhs.source.begin()[p]; },
+                [](auto &x, S const &y) { x = y; });
+        }
+        template <class E, bool Project>
+        constexpr void operator+=(tensor_detail::Conversion<E, Project> const &rhs) {
+            update<Project>([&](size_t p) { return rhs.source.begin()[p]; },
+                [](auto &x, S const &y) { x += y; });
+        }
+        template <class E, bool Project>
+        constexpr void operator-=(tensor_detail::Conversion<E, Project> const &rhs) {
+            update<Project>([&](size_t p) { return rhs.source.begin()[p]; },
+                [](auto &x, S const &y) { x -= y; });
+        }
+        template <class T>
+            requires requires(S &x, T const &factor) { x *= factor; }
+        constexpr void operator*=(T const &scalar) {
+            auto const factor = scaleFactor(scalar);
+            update<false>([&](size_t) { return factor; },
+                [](auto &x, auto const &y) { x *= y; });
+        }
+        template <class T>
+            requires requires(S &x, T const &factor) { x /= factor; }
+        constexpr void operator/=(T const &scalar) {
+            auto const factor = scaleFactor(scalar);
+            update<false>([&](size_t) { return factor; },
+                [](auto &x, auto const &y) { x /= y; });
+        }
+    };
+
+    template <class Self, class... Args>
+    static constexpr auto slice(Self &tensor, Args... args) {
+        using namespace tensor_detail;
+        Slice<Self, Args...> view{tensor, {args...}};
+#ifndef NDEBUG
+        for (auto x : view.expand({})) {
+            if (x >= D) {
+                throw std::out_of_range("Tensor coordinate out of bounds");
+            }
+        }
+#endif
+        return [&]<class... Tags>(std::tuple<Tags...>) {
+            if constexpr (std::is_const_v<Self>) {
+                return makeExpression<D, Tags...>(
+                    [view]<class... Other>(std::tuple<Slot<Other>...> const &idx) -> decltype(auto) {
+                        return view[int(std::get<Slot<Key<Tags>>>(idx))...];
+                    });
+            } else {
+                return makeExpression<D, Tags...>(Indexed<decltype(view), Tags...>{view});
+            }
+        }(sliceLabels<Args...>());
     }
 
 public:
@@ -901,7 +1072,8 @@ public:
     template <class... Tags>
         requires(R > 0 && accepts<Tags...>())
     constexpr auto operator()(Tags...) & {
-        return tensor_detail::makeExpression<D, Bound<Tags>...>(Indexed<Bound<Tags>...>{*this});
+        return tensor_detail::makeExpression<D, Bound<Tags>...>(
+            Indexed<Tensor &, Bound<Tags>...>{*this});
     }
     template <class... Tags>
         requires(R > 0 && accepts<Tags...>())
@@ -912,8 +1084,18 @@ public:
                 return (*this)[static_cast<int>(std::get<Slot<Key<Bound<Tags>>>>(idx))...];
             });
     }
+    template <class... Args>
+        requires(acceptsSlice<Args...>())
+    constexpr auto operator()(Args... args) & {
+        return slice(*this, args...);
+    }
+    template <class... Args>
+        requires(acceptsSlice<Args...>())
+    constexpr auto operator()(Args... args) const & {
+        return slice(*this, args...);
+    }
     template <class... Tags>
-        requires(R > 0 && (!std::integral<Tags> && ...))
+        requires(R > 0 && (!std::integral<Tags> || ...))
     auto operator()(Tags...) const && = delete;
     constexpr operator S &() &
         requires(R == 0 && dense)

@@ -165,6 +165,10 @@ void testScalars() {
     metric(i, j) += w(i) * w(j);
     metric(i, j) -= assumeSymmetry(w(i) * w(j) / 2.);
     test::check(std::as_const(metric)[1, 0].gradient[0] == 18, "compact jet increments");
+    metric(1, i) = w(i);
+    Tensor const rowDerivative = scalarValue(partial(std::as_const(metric)(1, i), j));
+    test::check(rowDerivative[0, 0] == 3 && rowDerivative[0, 1] == 2 &&
+        rowDerivative[1, 0] == 4, "differentiate a mixed-index slice");
 }
 
 void testMetric() {
