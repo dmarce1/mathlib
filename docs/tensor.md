@@ -186,7 +186,7 @@ UpperVector roundTrip(Metric const &g, UpperVector const &v) {
 
 Metric removeTrace(Metric const &g, InverseMetric const &h, Metric const &t) {
     double const trace = h(I, J) * t(i, j);
-    return assumeSymmetry(t(i, j) - g(i, j) * (trace / 3));
+    return t(i, j) - g(i, j) * (trace / 3);
 }
 ```
 
@@ -221,7 +221,14 @@ The symmetric sum has trace twice the input trace. Divide it by two before subtr
 | Fully symmetric rank three | 10 |
 | Rank-three Young shape (2,1) | 8 |
 
-Use `enforceSymmetry(expr)` to project arbitrary input. Use `assumeSymmetry(expr)` only when the relations already hold. It copies the pivot entries and ignores the rest. Both operations support construction and replacement. Compact tensors work directly in Einstein expressions. Write independent components or their signed equivalents with numeric indices. Assigning a forced zero or a linear combination of multiple components throws `std::logic_error`. For example, a 3D STF tensor stores xx, xy, xz, yy, yz and reconstructs zz as −xx−yy.
+When constructing or assigning a compact tensor, a bare expression defaults to
+`assumeSymmetry(expr)`. Only the independent components are evaluated. The
+library trusts the declared symmetry without checking it. Use
+`enforceSymmetry(expr)` to project arbitrary input. For example, if `x[0, 1]`
+is 5 and `x[1, 0]` is −3, a symmetric destination takes 5 for both entries by
+default. Explicit projection averages them to 1.
+
+Compact tensors work directly in Einstein expressions. Write independent components or their signed equivalents with numeric indices. Assigning a forced zero or a linear combination of multiple components throws `std::logic_error`. For example, a 3D STF tensor stores xx, xy, xz, yy, yz and reconstructs zz as −xx−yy.
 
 ## Curvature
 

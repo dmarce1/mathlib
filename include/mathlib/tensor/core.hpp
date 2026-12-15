@@ -566,10 +566,14 @@ public:
         return *this = Tensor(input);
     }
     template <class F, class... Tags>
-        requires(dense && tensor_detail::matches<Shape, Tags...>())
+        requires(tensor_detail::matches<Shape, Tags...>())
     constexpr Tensor(tensor_detail::Expression<D, F, Tags...> const &expr) {
-        for (size_t p = 0; p < size; ++p) {
-            this->data[p] = expr.value(tensor_detail::Full<D, R>::decode(p));
+        if constexpr (dense) {
+            for (size_t p = 0; p < size; ++p) {
+                this->data[p] = expr.value(tensor_detail::Full<D, R>::decode(p));
+            }
+        } else {
+            this->load(tensor_detail::Conversion<decltype(expr), false>{expr});
         }
     }
 

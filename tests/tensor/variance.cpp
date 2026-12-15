@@ -52,6 +52,7 @@ static_assert(!Sum<LowerIndex, UpperIndex> && !std::is_assignable_v<LowerIndex, 
 static_assert(!Product<PlainIndex, LowerIndex> && !Sum<LowerIndex, PlainIndex>);
 static_assert(!std::constructible_from<Covector, UpperIndex> &&
     !std::constructible_from<Cartesian, LowerIndex>);
+static_assert(!std::constructible_from<Metric, UpperMatrix>);
 static_assert(
     !std::constructible_from<Metric, decltype(enforceSymmetry(std::declval<UpperMatrix>()))>);
 static_assert(
@@ -147,7 +148,7 @@ void testExplicitMetric() {
     for (int p = 0; p < 3; ++p) {
         test::check(raised[p] == v[p], "raise after lowering");
     }
-    Metric const t = enforceSymmetry(a(i) * a(j));
+    Metric const t = a(i) * a(j);
     double const trace = h(I, J) * t(i, j);
     test::check(trace == 1, "metric trace");
     Metric const tf = assumeSymmetry(t(i, j) - g(i, j) * (trace / 3.));

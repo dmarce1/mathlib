@@ -32,7 +32,7 @@ static_assert(sizeof(S) == 6 * sizeof(double) && sizeof(B) == 3 * sizeof(double)
     sizeof(Q) == 5 * sizeof(double));
 static_assert(Tensor<double, 3, 2, TraceFree>::size == 8);
 static_assert(Tensor<double, 1, 2, Alternating>::size == 0);
-static_assert(!std::is_constructible_v<Q, decltype(std::declval<Dense &>()(i, j))>);
+static_assert(std::is_convertible_v<decltype(std::declval<Dense &>()(i, j)), Q>);
 
 static_assert(std::is_same_v<decltype(Q{}[0, 1]), double>);
 static_assert(std::is_same_v<decltype(Q{}(0, 1)), double>);
@@ -56,6 +56,23 @@ constexpr bool constantProjection() {
         q(i, i) == 0;
 }
 static_assert(constantProjection());
+
+constexpr bool defaultSymmetry() {
+    auto const a = source();
+    Q const q = a(i, j);
+    Q const assumed = assumeSymmetry(a(i, j));
+    Q assigned;
+    assigned = a(i, j);
+    for (size_t p = 0; p < Q::size; ++p) {
+        if (q.begin()[p] != assumed.begin()[p] || assigned.begin()[p] != assumed.begin()[p]) {
+            return false;
+        }
+    }
+    S s = a(i, j);
+    s = s(i, k) * s(k, j);
+    return q[1, 0] == 5 && q[2, 2] == -6 && s[0, 0] == 29 && s[0, 1] == 30;
+}
+static_assert(defaultSymmetry());
 
 void testDecomposition() {
     auto a = source();
