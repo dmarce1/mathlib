@@ -234,6 +234,19 @@ retained derivative or Taylor coefficient, labeled by multi-index. Standalone
 Expansions and vectors also support stream output. See the
 [printing conventions](../README.md#printing-math-objects) for format details.
 
+## Tensor outputs
+
+Include `<mathlib/tensor.hpp>` for [indexed coordinate derivatives](tensor.md#coordinate-derivatives)
+and [the local tutorial](tensor_autodiff.html). A tensor of jets can be the
+owning result of a `differentiate` callback. Return a materialized tensor
+when its expression refers to local operands.
+
+For a field with one variable per coordinate, `jacobian(t)` appends a tensor
+slot and uses the same order reduction and coefficient normalization as
+the vector Jacobian. The lazy `partial(t(i,j), k)` accepts an Einstein label
+and consumes one order. The existing scalar `partial(jet, alpha)` with a
+multi-index keeps the polynomial layout and order.
+
 ## Linear solves with AutoExpand entries
 
 Including `mathlib/autodiff.hpp` also enables `trySolveExplicit(A,b,x)` for

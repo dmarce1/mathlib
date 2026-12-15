@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensor derivatives with AutoExpand · mathlib</title>
+<style>
+:root {
+  --ink: #192b34; --muted: #52656d; --line: #d4dddd; --paper: #fcfcfa;
+  --teal: #00695d; --tint: #def2eb; --rust: #9c4718; --apricot: #fce9d8;
+  --blue: #33568b; --ice: #e4edfb; --code: #152932;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --serif: "Charter", "Bitstream Charter", "Georgia", "Liberation Serif", serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Liberation Sans", sans-serif;
+}
+h1,h2,h3,p,pre,figure,dl,dd { margin: 0; }
+h1,h2 { font-family: var(--serif); font-weight: 500; line-height: 1.06; letter-spacing: -.035em; }
+h1 { font-size: clamp(2.45rem, 5.4vw, 4.25rem); }
+h2 { font-size: clamp(2rem, 4vw, 2.85rem); }
+h3 { font-size: 1.18rem; line-height: 1.35; margin-top: 1.7em; }
+a { color: var(--teal); text-underline-offset: 4px; }
+a:hover { text-decoration-thickness: 2px; }
+p { max-width: 74ch; margin-top: 1em; }
+code, pre, kbd, samp, output { font-family: var(--mono); }
+code { font-size: .885em; }
+p code, dd code, li code { color: var(--teal); background: #eaf1ef; padding: .08em .18em; border-radius: 3px; overflow-wrap: anywhere; }
+button, input { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #b87624; outline-offset: 4px; }
+header { border-bottom: 1px solid var(--line); }
+.bar, .page { width: min(calc(100% - 80px), 1130px); margin: auto; }
+.bar { height: 72px; display: flex; align-items: center; gap: 20px; font-size: 14px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font: 700 20px var(--mono); letter-spacing: -.055em; text-decoration: none; }
+.bar > span { color: var(--muted); border-left: 1px solid var(--line); padding-left: 20px; }
+.bar > a:last-child { margin-left: auto; text-decoration: none; font-weight: 600; }
+.bar > a:last-child:hover { text-decoration: underline; }
+.page { display: grid; grid-template-columns: 205px minmax(0,1fr); gap: clamp(34px, 6vw, 86px); }
+nav { align-self: start; position: sticky; top: 38px; padding-top: 60px; font-size: .93rem; }
+nav a { display: block; text-decoration: none; color: var(--muted); padding: 7px 0 7px 13px; border-left: 2px solid var(--line); }
+nav a[aria-current], nav a:hover { border-color: var(--teal); color: var(--teal); background: linear-gradient(90deg, #e6f3ee, transparent); }
+nav .small { margin: 26px 0 8px; }
+nav .small:first-child { margin-top: 0; }
+.small, .kicker { font: 600 .73rem/1.55 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.kicker { color: var(--teal); margin-bottom: 14px; }
+main { min-width: 0; padding-bottom: 60px; }
+section { padding: 54px 0 52px; border-bottom: 1px solid var(--line); }
+section:last-child { border: none; }
+.lead { color: var(--muted); font-size: 1.2rem; line-height: 1.48; max-width: 63ch; }
+.intro { color: var(--muted); }
+.equation { font: 1.38rem/1.5 var(--serif); padding-left: .8em; border-left: 3px solid var(--teal); }
+.note { border-left: 3px solid #d27b3b; padding-left: 1em; }
+.demo { margin: 28px 0 18px; border: 1px solid #c5d5d3; border-radius: 12px; background: #fff; overflow: hidden; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 15px 24px; background: #eff6f3; }
+.demo-head strong { font: 1.45rem var(--serif); }
+.demo-head code { font-size: .82rem; color: var(--teal); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; padding: 18px 24px 0; }
+.controls label { display: flex; align-items: center; gap: 10px; flex: 1 1 145px; font: italic 1.25rem var(--serif); }
+.controls output { min-width: 2ch; font: 600 1rem var(--mono); font-variant-numeric: tabular-nums; }
+input[type=range] { min-width: 54px; width: 100%; height: 26px; accent-color: var(--teal); }
+#reset { font-size: .84rem; color: var(--teal); background: transparent; padding: 5px 10px; border: 1px solid #9fb9b3; border-radius: 5px; }
+#reset:hover { background: var(--tint); }
+.slices { display: flex; justify-content: space-evenly; gap: 10px; padding: 18px 12px 23px; }
+.slice { text-align: center; --tone: var(--teal); --bg: var(--tint); }
+.slice:nth-child(2) { --tone: var(--blue); --bg: var(--ice); }
+.slice:nth-child(3) { --tone: var(--rust); --bg: var(--apricot); }
+.slice b { display: block; font: 1.35rem var(--serif); color: var(--tone); }
+.slice small { font: .78rem var(--mono); color: var(--muted); }
+.matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; position: relative; margin: 10px auto 8px; padding: 4px 9px; width: fit-content; }
+.matrix::before,.matrix::after { content: ""; position: absolute; inset-block: 0; width: 6px; border: solid var(--tone); }
+.matrix::before { left: 0; border-width: 1.5px 0 1.5px 1.5px; }
+.matrix::after { right: 0; border-width: 1.5px 1.5px 1.5px 0; }
+.matrix button { background: var(--bg); border: 0; border-radius: 4px; width: clamp(44px,4.8vw,61px); height: 44px; font: 500 1.12rem var(--mono); }
+.matrix button[aria-pressed=true] { color: white; background: var(--tone); font-weight: 700; }
+.matrix button:hover { box-shadow: inset 0 0 0 2px var(--tone); }
+#detail { background: #f5f7f7; text-align: center; border-top: 1px solid #e6ecec; padding: 13px; display: flex; gap: 5px 24px; justify-content: center; flex-wrap: wrap; font: .87rem/1.6 var(--mono); }
+.caption { font-size: .92rem; color: var(--muted); }
+.program { margin: 23px 0 18px; border-radius: 9px; overflow: hidden; background: var(--code); color: #edf7f6; }
+.program figcaption { display: flex; gap: 1em; align-items: center; padding: 10px 19px; background: #203842; color: #dbe9ea; font: .82rem var(--mono); }
+.program figcaption a { color: #b4e9da; margin-left: auto; }
+.copy { background: none; border: 1px solid #577079; color: #ecf6f5; padding: 5px 11px; font-size: .8rem; border-radius: 5px; }
+.copy:hover { background: #33515b; }
+pre { font-size: clamp(.8rem,1.19vw,.94rem); line-height: 1.65; padding: 20px; overflow-x: auto; tab-size: 4; }
+pre code { font-size: inherit; }
+.kw { color: #9cd7ff; }
+.type { color: #93e5c9; }
+.num { color: #fcd198; }
+.comment { color: #adc2ca; font-style: italic; }
+.result { padding: 12px 20px; display: flex; gap: 1.2em; align-items: baseline; background: #eaf3ef; color: var(--teal); font-size: .95rem; }
+.result samp { white-space: pre-wrap; }
+.steps { padding-left: 1.35em; }
+li { padding-left: .2em; margin: .55em 0; }
+li::marker { font-weight: 600; color: var(--teal); }
+.command { background: #edf1f1; border-radius: 6px; margin-top: 12px; padding: 13px 16px; font-size: .88rem; }
+dl { margin-top: 22px; }
+dl > div { display: grid; grid-template-columns: minmax(190px, 33%) 1fr; gap: 15px; border-top: 1px solid var(--line); padding: 16px 0; }
+dt { font-weight: 600; color: var(--teal); overflow-wrap: anywhere; }
+dd { font-size: 1rem; }
+footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; border-top: 1px solid var(--line); padding-top: 22px; font-size: .93rem; color: var(--muted); }
+@media(max-width: 980px) {
+  .bar,.page { width: min(92%,820px); }
+  .page { display: block; }
+  nav { display: flex; flex-wrap: wrap; padding: 17px 0 0; gap: 4px 20px; position: static; }
+  nav .small { display: none; }
+  nav a { padding: 3px 0; border: none; }
+  nav a[aria-current], nav a:hover { background: none; text-decoration: underline; }
+  section { padding: 34px 0; }
+}
+@media(max-width: 620px) {
+  body { font-size: 16px; }
+  .bar { height: 59px; }
+  .bar span { display: none; }
+  .lead { font-size: 1.07rem; }
+  .demo-head { gap: 8px; padding: 12px 14px; }
+  .controls { padding: 12px 12px 0; gap: 8px 14px; }
+  .controls label { flex-basis: 100%; }
+  .slices { display: grid; grid-template-columns: repeat(2, 1fr); padding: 10px 2px 20px; gap: 12px 0; }
+  .slice:first-child { grid-column: 1/-1; }
+  .slice b { font-size: 1.16rem; }
+  .matrix { margin: 5px auto; }
+  #detail { display: grid; }
+  dl > div { grid-template-columns: 1fr; gap: 5px; }
+  pre { padding: 15px; }
+  .program figcaption { padding: 9px 12px; gap: 10px; flex-wrap: wrap; }
+  .copy { padding: 6px 8px; }
+  nav { font-size: .87rem; }
+}
+@media print {
+  nav, .bar a:last-child, .program figcaption a, .copy, #reset, input { display: none; }
+  .page { width: 100%; display: block; }
+  section { padding: 1.4rem 0; }
+  h1,h2,h3 { break-after: avoid; }
+  .program, .demo, dl > div { break-inside: avoid; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9pt; }
+  .program, .program * { color: black; background: white; }
+  .matrix button[aria-pressed=true] { color: black; outline: 1px solid; }
+}
+</style>
+</head>
+<body id="top">
+<header>
+  <div class="bar">
+    <a class="brand" href="#top"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32" fill="none" stroke-width="2" stroke-linejoin="round">
+      <path d="M2 20l14 8 14-8" stroke="#9c4718"/><path d="M2 15l14 8 14-8" stroke="#33568b"/>
+      <path d="M2 10l14 8 14-8-14-8z" stroke="#00695d" fill="#def2eb"/><path d="M9 6l14 8M9 14l14-8" stroke="#00695d" stroke-width="1.3"/>
+    </svg>mathlib</a>
+    <span>C++23 &nbsp; / &nbsp; Numerical methods</span>
+    <a href="#reference">API reference ↓</a>
+  </div>
+</header>
+<div class="page">
+<nav aria-label="On this page">
+  <div class="small">Tutorial</div>
+  <a href="#overview" aria-current="location">The derivative index</a>
+  <a href="#start">First program</a>
+  <div class="small">Examples</div>
+  <a href="#divergence">Divergence</a>
+  <a href="#metric">Polar coordinates</a>
+  <a href="#compact">Spacetime metric</a>
+  <div class="small">Reference</div>
+  <a href="#reference">Functions and types</a>
+  <a href="#limits">Accuracy and scope</a>
+  <a href="#reading">Further reading</a>
+</nav>
+<main>
+<section id="overview">
+  <div class="kicker">Automatic differentiation &nbsp; / &nbsp; Einstein notation</div>
+  <h1>Tensor derivatives</h1>
+  <p class="lead">Give each component an <code>AutoExpand</code> jet. Then <code>partial(T(i,j), k)</code> takes the derivative of every component with respect to coordinate <i>k</i>. The new index goes last.</p>
+  <figure class="demo" aria-label="Interactive outer product and its two coordinate derivatives">
+    <figcaption class="demo-head">
+      <strong><i>T</i> = <i>q q</i><sup>T</sup>, &nbsp; <i>q</i> = (<i>x</i>, <i>y</i>)</strong>
+      <code>dT[i,j,k] = ∂ₖ T[i,j]</code>
+    </figcaption>
+    <div class="controls">
+      <label>x <input id="x" type="range" min="-5" max="5" value="2"><output for="x" id="xval">2</output></label>
+      <label>y <input id="y" type="range" min="-5" max="5" value="3"><output for="y" id="yval">3</output></label>
+      <button id="reset" type="button">Reset</button>
+    </div>
+    <div class="slices">
+      <div class="slice"><b><i>T</i></b><div class="matrix" role="group" aria-label="Field"></div><small>rank 2</small></div>
+      <div class="slice"><b>∂<i>T</i> / ∂<i>x</i></b><div class="matrix" role="group" aria-label="Derivative in x"></div><small>k = 0</small></div>
+      <div class="slice"><b>∂<i>T</i> / ∂<i>y</i></b><div class="matrix" role="group" aria-label="Derivative in y"></div><small>k = 1</small></div>
+    </div>
+    <div id="detail" aria-live="polite"></div>
+    <noscript>At (2, 3), T[0,1] = 6. Its x and y derivatives are 3 and 2. Enable JavaScript to change the point.</noscript>
+  </figure>
+  <p class="caption">Choose any entry to follow it across the three matrices. The two derivative matrices are slices of one rank-three array. Move either slider to change the evaluation point.</p>
+  <p>For example, <i>T</i><sub>01</sub> = <i>xy</i>, so its two derivatives are <i>y</i> and <i>x</i>. More generally, the product rule gives</p>
+  <p class="equation">∂<sub>k</sub> T<sub>ij</sub> = δ<sub>ik</sub> q<sub>j</sub> + q<sub>i</sub> δ<sub>jk</sub>.</p>
+  <p>Here <i>i</i> and <i>j</i> select a field component. Leaving <i>k</i> free gives the full coordinate gradient. Fixing <i>k</i> gives one matrix. Differentiating with respect to a single scalar parameter also keeps the original rank.</p>
+</section>
+<section id="start">
+  <div class="kicker">01 &nbsp; / &nbsp; First program</div>
+  <h2>Differentiate an outer product</h2>
+  <p>A jet holds a function value and the derivatives available at one point. Here <code>Jet</code> is a local alias for mathlib’s <code>AutoExpand</code>. Start with two variables and enough derivative order to differentiate twice.</p>
+  <ol class="steps">
+    <li><strong>Seed the coordinates.</strong> At (2, 3), the gradient of <i>x</i> is (1, 0) and the gradient of <i>y</i> is (0, 1). The second argument of <code>variable</code> sets the unit entry.</li>
+    <li><strong>Build the field.</strong> The distinct labels in <code>q(i) * q(j)</code> produce a rank-two tensor. Each component carries its own jet.</li>
+    <li><strong>Read the derivative.</strong> <code>jacobian(t)</code> returns an owning rank-three tensor. The two nested calls to <code>partial</code> give a rank-four expression. <code>scalarValue</code> extracts its ordinary numerical values.</li>
+  </ol>
+  <figure class="program">
+    <figcaption>outer.cpp<button class="copy" type="button">Copy code</button></figcaption>
+    <pre><code>#include &lt;iostream&gt;
+
+#include &lt;mathlib/tensor.hpp&gt;
+
+using namespace mathlib;
+using namespace mathlib::TensorIndices;
+
+int main() {
+    using Jet = AutoExpand&lt;double, 2, 2&gt;;
+    Tensor&lt;Jet, 2, 1&gt; q;
+    q[0] = Jet::variable(2.0, 0);
+    q[1] = Jet::variable(3.0, 1);
+
+    Tensor const t = q(i) * q(j);
+    auto const dt = jacobian(t);
+    Tensor const ddt = scalarValue(partial(partial(t(i, j), k), l));
+
+    std::cout &lt;&lt; t[0, 1].value &lt;&lt; ' ' &lt;&lt; dt[0, 1, 0].value &lt;&lt; ' '
+              &lt;&lt; dt[0, 1, 1].value &lt;&lt; ' ' &lt;&lt; ddt[0, 1, 0, 1] &lt;&lt; '\n';
+}</code></pre>
+    <div class="result"><span class="small">Output</span><samp>6 3 2 1</samp></div>
+  </figure>
+  <p>The four numbers are <i>xy</i>, ∂<sub>x</sub>(<i>xy</i>), ∂<sub>y</sub>(<i>xy</i>) and ∂<sub>y</sub>∂<sub>x</sub>(<i>xy</i>). The last number also lives in <code>dt[0, 1, 0].gradient[1]</code>. When you only need one mixed partial, you can read it there directly.</p>
+  <h3>Build and run</h3>
+  <p>Save the program in the mathlib root. Run these commands with a C++23 compiler supporting multidimensional subscripts. Substitute the filename for the other examples.</p>
+  <pre class="command"><code>g++-15 -std=c++23 -O2 -Iinclude outer.cpp -o outer
+./outer</code></pre>
+  <h3>When to store an intermediate</h3>
+  <p><code>auto const e = partial(t(i,j), k);</code> keeps an expression that reads <code>t</code> when evaluated. <code>Tensor const dt = partial(t(i,j), k);</code> stores the components now. Use a named tensor for results you will reuse. Keep the inputs alive as long as their expressions refer to them.</p>
+</section>
+<section id="divergence">
+  <div class="kicker">02 &nbsp; / &nbsp; Contraction</div>
+  <h2>Take a divergence in one expression</h2>
+  <p>In two Cartesian coordinates let <i>f</i> = <i>x</i>² + <i>y</i>² and <i>V</i><sup>i</sup> = <i>f q</i><sup>i</sup>. This example gives the vector an upper index. Pairing it with the lower derivative label <code>i</code> sums both directions.</p>
+  <p class="equation">∂<sub>i</sub>(f q<sup>i</sup>) = (∂<sub>i</sub> f) q<sup>i</sup> + 2f = 4f.</p>
+  <figure class="program">
+    <figcaption>divergence.cpp<button class="copy" type="button">Copy code</button></figcaption>
+    <pre><code>#include &lt;iostream&gt;
+
+#include &lt;mathlib/tensor.hpp&gt;
+
+using namespace mathlib;
+using namespace mathlib::TensorIndices;
+
+int main() {
+    using Jet = AutoExpand&lt;double, 2, 2&gt;;
+    Tensor&lt;Jet, 2, Variances{Contravariant}&gt; q;
+    q[0] = Jet::variable(2.0, 0);
+    q[1] = Jet::variable(3.0, 1);
+
+    auto const f = q[0] * q[0] + q[1] * q[1];
+    Tensor const df = partial(f, i);
+    auto const div = partial(f * q(I), i)();
+
+    std::cout &lt;&lt; df[0].value &lt;&lt; ' ' &lt;&lt; df[1].value &lt;&lt; ' '
+              &lt;&lt; div.value &lt;&lt; ' ' &lt;&lt; div.gradient[0] &lt;&lt; ' '
+              &lt;&lt; div.gradient[1] &lt;&lt; '\n';
+}</code></pre>
+    <div class="result"><span class="small">Output</span><samp>4 6 52 16 24</samp></div>
+  </figure>
+  <p>At (2, 3) the differential of <i>f</i> has components (4, 6). The divergence is 52 and its gradient is (16, 24). The final <code>()</code> evaluates the rank-zero expression to a scalar jet. The contraction avoids storing the complete vector Jacobian.</p>
+  <p><strong>Index rules.</strong> A tensor declared with <code>Variances</code> uses lowercase for lower indices and uppercase for upper ones. A repeated letter contracts once in each case. In the first program the numeric rank selects the Cartesian convention, where two identical labels contract and <code>i</code> and <code>I</code> are distinct.</p>
+</section>
+<section id="metric">
+  <div class="kicker">03 &nbsp; / &nbsp; Metric and inverse</div>
+  <h2>Compute a polar connection</h2>
+  <p>Take coordinates (r, θ) with <i>r</i> &gt; 0 and the Euclidean metric <i>g</i> = diag(1, r²). Seed the radial coordinate on axis 0. The metric is independent of θ, so every derivative in direction 1 is zero. With <i>h</i> = <i>g</i><sup>−1</sup>, the Levi-Civita connection is</p>
+  <p class="equation">Γ<sup>i</sup><sub>jk</sub> = ½ h<sup>il</sup> (∂<sub>k</sub> g<sub>lj</sub> + ∂<sub>j</sub> g<sub>lk</sub> − ∂<sub>l</sub> g<sub>jk</sub>).</p>
+  <figure class="program">
+    <figcaption>polar.cpp<button class="copy" type="button">Copy code</button></figcaption>
+    <pre><code>#include &lt;iostream&gt;
+
+#include &lt;mathlib/tensor.hpp&gt;
+
+using namespace mathlib;
+using namespace mathlib::TensorIndices;
+
+int main() {
+    constexpr TensorPrototype A{};
+    using Sym = TensorSymmetry&lt;A(I, J) + A(J, I)&gt;;
+    using Jet = AutoExpand&lt;double, 2, 2&gt;;
+    using Metric = Tensor&lt;Jet, 2, Variances{Covariant, Covariant}, Sym&gt;;
+
+    auto const r = Jet::variable(2.0, 0);
+    Metric g;
+    g[0, 0] = Jet(1);
+    g[1, 1] = r * r;
+
+    auto const h = inverse(g);
+    auto const dg = jacobian(g);
+    Tensor const gamma = truncate&lt;1&gt;(h(I, L)) *
+        (dg(l, j, k) + dg(l, k, j) - dg(j, k, l)) / 2.;
+    Tensor const dGamma = scalarValue(partial(gamma(I, j, k), l));
+
+    std::cout &lt;&lt; gamma[0, 1, 1].value &lt;&lt; ' ' &lt;&lt; gamma[1, 0, 1].value
+              &lt;&lt; ' ' &lt;&lt; dGamma[0, 1, 1, 0] &lt;&lt; ' '
+              &lt;&lt; dGamma[1, 0, 1, 0] &lt;&lt; '\n';
+}</code></pre>
+    <div class="result"><span class="small">Output</span><samp>-2 0.5 -1 -0.25</samp></div>
+  </figure>
+  <p>The nonzero coefficients are Γ<sup>r</sup><sub>θθ</sub> = −r and Γ<sup>θ</sup><sub>rθ</sub> = Γ<sup>θ</sup><sub>θr</sub> = 1/r. At r = 2 their radial derivatives are −1 and −¼. This checks differentiation through the inverse as well as through the metric.</p>
+  <p class="note"><strong>Why truncate?</strong> The inverse carries two orders. The metric derivative carries one. Mixed-order products use the higher order and fill missing coefficients with zeros. Truncating the inverse to order one keeps exactly the order justified for this connection.</p>
+  <p>The coordinate partial ∂<sub>r</sub>g<sub>θθ</sub> = 2r is nonzero here. For the covariant derivative, the two connection terms each subtract r, giving ∇<sub>r</sub>g<sub>θθ</sub> = 0. <code>partial</code> computes the coordinate term. See <a href="https://ned.ipac.caltech.edu/level5/March01/Carroll3/Carroll3.html">Carroll’s discussion of the connection</a>.</p>
+</section>
+<section id="compact">
+  <div class="kicker">04 &nbsp; / &nbsp; Compact storage</div>
+  <h2>Store a four-dimensional metric derivative</h2>
+  <p>Let <i>g</i> = e<sup>2t</sup> diag(−1, 1, 1, 1). The first two indices of its derivative are symmetric. The last one is independent. In four dimensions that leaves 10 × 4 = <strong>40 independent entries</strong> out of 64 indexed positions.</p>
+  <figure class="program">
+    <figcaption>spacetime.cpp<button class="copy" type="button">Copy code</button></figcaption>
+    <pre><code>#include &lt;iostream&gt;
+
+#include &lt;mathlib/tensor.hpp&gt;
+
+using namespace mathlib;
+using namespace mathlib::TensorIndices;
+
+int main() {
+    constexpr TensorPrototype A{};
+    constexpr auto down = Covariant;
+    using Sym = TensorSymmetry&lt;A(I, J) + A(J, I)&gt;;
+    using Pair = TensorSymmetry&lt;A(I, J, K) + A(J, I, K)&gt;;
+    using Jet = AutoExpand&lt;double, 4&gt;;
+    using Metric = Tensor&lt;Jet, 4, Variances{down, down}, Sym&gt;;
+    using Derivative = Tensor&lt;double, 4, Variances{down, down, down}, Pair&gt;;
+
+    auto const g = differentiate([](auto const &amp;q) {
+        auto const factor = exp(2.0 * q[0]);
+        Metric metric;
+        metric[0, 0] = -factor;
+        for (int a = 1; a &lt; 4; ++a) {
+            metric[a, a] = factor;
+        }
+        return metric;
+    }, Vector&lt;double, 4&gt;{0, 1, 2, 3});
+
+    Derivative dg;
+    dg(i, j, k) = scalarValue(partial(g(i, j), k));
+    static_assert(dg.size == 40);
+    std::cout &lt;&lt; dg[0, 0, 0] &lt;&lt; ' ' &lt;&lt; dg[2, 2, 0] &lt;&lt; ' '
+              &lt;&lt; dg[2, 2, 1] &lt;&lt; '\n';
+}</code></pre>
+    <div class="result"><span class="small">Output</span><samp>-2 2 0</samp></div>
+  </figure>
+  <p><code>differentiate</code> seeds all four coordinates and invokes the function once. Return an owning tensor from the function. With default first-order jets, <code>partial</code> leaves order-zero jets. Taking their values inside the expression keeps the result in compact storage.</p>
+  <p>The first two numbers check time derivatives at t = 0. The third is a spatial derivative. Here <code>dg(i, j, k)</code> puts the derivative in the last slot. Plain indexed assignment trusts the declared symmetry, so use it only when the field has that symmetry.</p>
+</section>
+<section id="reference">
+  <div class="kicker">Reference &nbsp; / &nbsp; &lt;mathlib/tensor.hpp&gt;</div>
+  <h2>Functions and types</h2>
+  <p class="intro">C++23 host API in <code>mathlib</code>. The labels <code>i, j, k, l, m, n</code> and their uppercase forms live in <code>mathlib::TensorIndices</code>. Here <i>D</i> is the dimension, <i>p</i> is the retained order, <i>e</i> is an indexed expression and <i>T</i> is an owning tensor.</p>
+  <h3>Seed and evaluate</h3>
+  <dl>
+    <div><dt><code>AutoExpand&lt;Real,D,p&gt;</code></dt><dd>Fixed-size scalar jet. Defaults to order one, total degree and raw derivatives. Optional fourth and fifth arguments select degree and storage. The examples define their own <code>Jet</code> aliases.</dd></div>
+    <div><dt><code>Jet::variable(x,a)</code><br><code>Jet(x)</code></dt><dd>Seed independent variable <code>a</code> at value <code>x</code>, with axes numbered from zero. The one-argument constructor creates a constant. Reseed when changing the independent point.</dd></div>
+    <div><dt><code>differentiate&lt;p&gt;(fn, point)</code></dt><dd>Pass a <code>Vector</code> of reals. The callable receives a vector of seeded jets. Return its scalar or owning tensor result by value. The default order is one.</dd></div>
+    <div><dt><code>j.value</code><br><code>j.gradient[a]</code><br><code>j.derivative({2,1})</code></dt><dd>Read the value, a first partial or a multi-index derivative. In two dimensions <code>{2,1}</code> requests ∂²<sub>x</sub>∂<sub>y</sub>. Check <code>Jet::contains(alpha)</code> before requesting a derivative near the order limit.</dd></div>
+  </dl>
+  <h3>Combine and differentiate</h3>
+  <dl>
+    <div><dt><code>Tensor&lt;double, D, Variances{}&gt; a</code></dt><dd>A rank-zero tensor stores one scalar. Write <code>a = 2.</code>, <code>y(i) = a * x(i)</code> or <code>a = x(i) * v(I)</code>. Both <code>a()</code> and <code>a[]</code> access that same value. With a jet as the element type, <code>a()</code> gives the jet and <code>jacobian(a)</code> gives its coordinate derivatives.</dd></div>
+    <div><dt><code>T(i, j) = e</code><br><code>T(i, j) += e</code><br><code>T(i, j) -= e</code></dt><dd>When updating an existing tensor, match all free labels on both sides, including case. Their order on the left fixes the output slots. For example, <code>T(i, j) = T(j, i)</code> transposes a matrix safely. Construction with <code>Tensor t = e</code> takes its slot order from the expression.</dd></div>
+    <div><dt><code>enforceSymmetry(e)</code><br><code>assumeSymmetry(e)</code></dt><dd>Compact tensors of reals or jets project expression increments by default. Plain indexed assignment assumes symmetry. For a symmetric pair, <code>T(i, j) = enforceSymmetry(e)</code> stores (eᵢⱼ + eⱼᵢ) / 2. Use <code>assumeSymmetry</code> to skip projection when an increment already has the symmetry.</dd></div>
+    <div><dt><code>T *= s</code>, <code>T /= s</code></dt><dd>Scale each independent entry by a real or compatible jet. Whole-tensor copies and scalar operations need no free labels.</dd></div>
+    <div><dt><code>s * e</code>, <code>e * s</code>, <code>e / s</code></dt><dd>Scale with a real or a compatible jet <code>s</code>. Jet division requires matching jet orders when both operands are jets. Multiply indexed tensors directly to form products and contractions. Evaluate a scalar contraction with <code>()</code> before passing it to <code>sin</code>, <code>cos</code>, <code>exp</code>, <code>log</code> or <code>sqrt</code>.</dd></div>
+    <div><dt><code>partial(e, k)</code></dt><dd>Lazy partial of the entire expression. A fresh label appends one slot. A matching upper label contracts with the lower derivative index. Cartesian expressions use exact label matching. A scalar expression with no free labels defaults to a lower derivative index.</dd></div>
+    <div><dt><code>partial(s, k)</code></dt><dd>For a scalar jet, a lowercase label produces a covector expression. It owns a copy of <code>s</code>. The existing scalar <code>partial(s, alpha)</code> with a multi-index instead differentiates the finite polynomial, keeping its original order and zero-filling missing terms.</dd></div>
+    <div><dt><code>jacobian(T)</code></dt><dd>Returns an owning tensor with derivative axis last. A rank-two field with full symmetric storage keeps its first two slots packed. Other inputs give dense results. For a compact destination with a different symmetry, assign an indexed partial directly.</dd></div>
+    <div><dt><code>scalarValue(e)</code><br><code>scalarValue(T)</code></dt><dd>Extract the base values from the jets. The indexed form is lazy. The owning form preserves independent storage. Call after the last derivative you need.</dd></div>
+    <div><dt><code>truncate&lt;n&gt;(e)</code><br><code>truncate&lt;n&gt;(T)</code></dt><dd>Keep orders through <i>n</i>, with 0 ≤ <i>n</i> ≤ <i>p</i>. Same shape and policies. The owning form visits only the stored components.</dd></div>
+    <div><dt><code>inverse(T, options)</code></dt><dd>Rank-two jet field, floating-point base, dimensions 1 through 6. Optional <code>MatrixOptions&lt;Real&gt;</code> applies to the value matrix. The inverse reverses and flips the slot variances and preserves full symmetry. A failed solve returns quiet NaNs in every coefficient.</dd></div>
+  </dl>
+</section>
+<section id="limits">
+  <div class="kicker">Reference &nbsp; / &nbsp; Boundaries</div>
+  <h2>Accuracy and scope</h2>
+  <ul class="steps">
+    <li><strong>Match the axes.</strong> Each coordinate derivative needs one independent variable per dimension, in coordinate order. Indexed partials and tensor Jacobians reject mismatched dimensions and order zero at compile time.</li>
+    <li><strong>Track the remaining order.</strong> Each indexed partial or Jacobian consumes one order. A first-order input gives order-zero jets. Use <code>.value</code> for a component or <code>scalarValue</code> for the whole result.</li>
+    <li><strong>Choose the truncation.</strong> <code>AutoExpandDegree::Total</code> bounds the sum of exponents. <code>AutoExpandDegree::Tensor</code> bounds each exponent separately. A derivative lowers the bound to <i>p</i> − 1 on every axis in either representation, even if additional terms exist on other axes.</li>
+    <li><strong>Choose the normalization.</strong> <code>AutoExpandStorage::Derivatives</code> stores D<sup>α</sup>f. <code>AutoExpandStorage::Taylor</code> stores D<sup>α</sup>f / α!. The coefficient at α comes from α + e<sub>k</sub>, multiplied by α<sub>k</sub> + 1 for Taylor storage. Both give the same mathematical partials.</li>
+    <li><strong>Distinguish geometry from indexing.</strong> A derivative with respect to a coordinate vector adds one index. Partial derivatives of tensor components generally depend on the coordinate chart. A covariant derivative includes a connection term for every tensor slot.</li>
+  </ul>
+</section>
+<section id="reading">
+  <div class="kicker">Notes</div>
+  <h2>Further reading</h2>
+  <p>For storage conventions and examples see the local <a href="tensor.md">tensor guide</a> and <a href="autodiff.md">AutoExpand guide</a>. Both are Markdown files.</p>
+  <ul class="steps">
+    <li><a href="https://ferrite-fem.github.io/Tensors.jl/latest/man/automatic_differentiation/">Tensors.jl, Automatic Differentiation</a> describes tensor operations on dual numbers and extraction of gradients.</li>
+    <li><a href="https://dealii.org/developer/doxygen/deal.II/classFEEvaluationBase.html">deal.II, FEEvaluationBase::get_gradient</a> uses the inner index for the derivative direction of a vector field.</li>
+    <li><a href="https://ned.ipac.caltech.edu/level5/March01/Carroll3/Carroll2.html">Sean Carroll, Lecture Notes on General Relativity, §2</a> explains the transformation law for coordinate partials. <a href="https://ned.ipac.caltech.edu/level5/March01/Carroll3/Carroll3.html">Section 3</a> develops the covariant derivative.</li>
+  </ul>
+</section>
+<footer><span>mathlib &nbsp; / &nbsp; Tensor derivatives</span><a href="#top">Back to top ↑</a></footer>
+</main>
+</div>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const grids = Array.from(document.querySelectorAll(".matrix"));
+const formulas = [["x²", "xy", "xy", "y²"], ["2x", "y", "y", "0"], ["0", "x", "x", "2y"]];
+let selected = 1;
+function update() {
+  const x = byId("x").valueAsNumber, y = byId("y").valueAsNumber;
+  byId("xval").value = x;
+  byId("yval").value = y;
+  const values = [[x*x, x*y, x*y, y*y], [2*x, y, y, 0], [0, x, x, 2*y]];
+  const index = (grid, cell) => (grid ? "dT[" : "T[") + Math.floor(cell/2) + "," + cell%2
+    + (grid ? "," + (grid-1) : "") + "]";
+  const label = (g,c) => index(g,c) + " = " + formulas[g][c]
+    + (formulas[g][c] === "0" ? "" : " = " + values[g][c]);
+  grids.forEach((grid,g) => {
+    Array.from(grid.children).forEach((button,c) => {
+      button.textContent = values[g][c];
+      button.setAttribute("aria-label", label(g,c));
+      button.setAttribute("aria-pressed", c === selected);
+    });
+  });
+  byId("detail").replaceChildren(...grids.map((_,g) => {
+    const entry = document.createElement("span");
+    entry.textContent = label(g,selected);
+    return entry;
+  }));
+}
+grids.forEach(grid => {
+  for (let c = 0; c < 4; ++c) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.addEventListener("click", () => { selected = c; update(); });
+    grid.append(button);
+  }
+});
+byId("x").addEventListener("input", update);
+byId("y").addEventListener("input", update);
+byId("reset").addEventListener("click", () => {
+  byId("x").value = 2;
+  byId("y").value = 3;
+  selected = 1;
+  update();
+});
+update();
+
+for (const block of document.querySelectorAll(".program")) {
+  const code = block.querySelector("code"), button = block.querySelector("button");
+  const source = code.textContent;
+  const download = document.createElement("a");
+  download.download = block.querySelector("figcaption").firstChild.textContent.trim();
+  download.href = URL.createObjectURL(new Blob([source, "\n"], {type: "text/plain"}));
+  download.textContent = "Save .cpp";
+  download.setAttribute("aria-label", "Save " + download.download);
+  button.before(download);
+  const tokens = /(#[^\n]+)|(\b(?:auto|const|constexpr|using|namespace|int|double|return|for|static_assert)\b)|(\b(?:Jet|Metric|AutoExpand|Tensor|TensorPrototype|TensorSymmetry|Variances|Vector|Derivative|Sym|Pair)\b)|(\b\d+(?:\.\d*)?\b)/g;
+  const styles = ["comment", "kw", "type", "num"];
+  let start = 0;
+  code.replaceChildren();
+  for (const m of source.matchAll(tokens)) {
+    const span = document.createElement("span");
+    span.className = styles[m.slice(1).findIndex(t => t !== undefined)];
+    span.textContent = m[0];
+    code.append(source.slice(start,m.index),span);
+    start = m.index + m[0].length;
+  }
+  code.append(source.slice(start));
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(source);
+      button.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      button.textContent = "Selected · Ctrl+C";
+    }
+    setTimeout(() => { button.textContent = "Copy code"; }, 2200);
+  });
+}
+const links = Array.from(document.querySelectorAll("nav a"));
+function markSection() {
+  let active = links[0];
+  for (const link of links) {
+    if (byId(link.hash.slice(1)).getBoundingClientRect().top <= 110) active = link;
+  }
+  if (scrollY + innerHeight >= document.documentElement.scrollHeight - 4) active = links.at(-1);
+  for (const link of links) {
+    if (link === active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  }
+}
+addEventListener("scroll", markSection, {passive: true});
+markSection();
+</script>
+</body>
+</html>

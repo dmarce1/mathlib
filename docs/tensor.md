@@ -256,13 +256,57 @@ normalized symmetry declarations. Other constraints give a dense inverse.
 For example, the diagonal matrix with entries `1, 1, -2` is trace-free,
 but its inverse has trace `3/2`.
 
-The overloads use [mathlib's matrix algorithms](algebra.md), including the
+The floating-point overloads use [mathlib's matrix algorithms](algebra.md), including the
 small explicit formulas and pivoted LU fallback. They accept built-in
 floating-point elements, an optional policy template argument and
 `MatrixOptions`. Use `tryInverse(t, out, options, &operations)` for a
 `MatrixStatus` and an optional arithmetic count. The last two arguments
 are optional. Failure leaves `out` unchanged. The value-returning
 `inverse(t, options)` fills the result with quiet NaNs on failure.
+
+For tensors with `AutoExpand` entries, `inverse(t, options)` uses the
+[coefficient-wise matrix solve](autodiff.md#linear-solves-with-autoexpand-entries)
+for dimensions 1 through 6. Its `MatrixOptions` use the underlying floating-point
+type. It preserves the same slot and symmetry rules. A failed solve fills
+every coefficient with quiet NaNs.
+
+## Coordinate derivatives
+
+Open the [local tutorial and reference](tensor_autodiff.html) in a browser
+for four complete programs and an interactive example. Include
+`<mathlib/tensor.hpp>` to combine Einstein expressions with
+[`AutoExpand` jets](autodiff.md).
+
+```cpp
+constexpr bool outerDerivative() {
+    using Jet = AutoExpand<double, 2, 2>;
+    Tensor<Jet, 2, Variances{Contravariant}> x;
+    x[0] = Jet::variable(2., 0);
+    x[1] = Jet::variable(3., 1);
+    Tensor const t = x(I) * x(J);
+    auto const dt = jacobian(t);
+    Tensor const div = partial(t(I, J), i);
+    Tensor const dd = scalarValue(partial(partial(t(I, J), k), l));
+    return dt[0, 1, 0].value == 3 && div[1].value == 9 && dd[0, 1, 0, 1] == 1;
+}
+static_assert(outerDerivative());
+```
+
+The owning `jacobian(t)` appends the coordinate slot. For a fully symmetric
+rank-two field it keeps the first two slots packed. Other layouts give dense
+results. The lazy `partial(t(I, J), k)` also works on a whole expression and
+contracts a repeated index immediately. A typed derivative label must be
+lowercase. Cartesian expressions keep case-sensitive labels. A scalar jet or
+an expression with no free labels gives a covector with `partial(s, i)`.
+
+Use one independent variable per coordinate, in the same order. Each partial
+consumes one derivative order and keeps the degree and storage policies.
+Order-one inputs give order-zero jets. Use `scalarValue` to extract plain
+values or `truncate<n>` to lower the order of a factor before combining it
+with a derivative. Both accept a tensor or an indexed expression.
+
+These are coordinate partials of components. A covariant derivative in
+general coordinates also needs the [connection terms](https://ned.ipac.caltech.edu/level5/March01/Carroll3/Carroll3.html).
 
 ## Raising, lowering and traces
 

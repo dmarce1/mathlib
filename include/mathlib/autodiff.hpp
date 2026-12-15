@@ -104,6 +104,28 @@ MATHLIB_HD auto differentiate(Function&& function, Vector<Real, variables, Deriv
     return std::forward<Function>(function)(arguments);
 }
 
+namespace detail {
+    // A coordinate derivative consumes one order. Shift only the retained coefficients.
+    template <class Real, int variables, int order, AutoExpandDegree degree, AutoExpandStorage storage>
+        requires(order > 0)
+    MATHLIB_HD constexpr auto axisDerivative(
+        AutoExpand<Real, variables, order, degree, storage> const &source, int axis) {
+        using Entry = AutoExpand<Real, variables, order - 1, degree, storage>;
+        assert(axis >= 0 && axis < variables);
+        Entry result(source.gradient[axis]);
+        for (int i = 1; i < Entry::size(); ++i) {
+            auto alpha = Entry::multiIndex(i);
+            ++alpha[axis];
+            Real coefficient = source.coefficient(alpha);
+            if constexpr (storage == AutoExpandStorage::Taylor) {
+                coefficient *= Real(alpha[axis]);
+            }
+            result[i] = coefficient;
+        }
+        return result;
+    }
+} // namespace detail
+
 // Rows are dependent outputs, columns are independent variables.
 template <typename Real, int variables, int order, AutoExpandDegree degree, AutoExpandStorage storage,
     int outputs, class Derived>
@@ -114,15 +136,7 @@ MATHLIB_HD constexpr auto jacobian(
     Matrix<Entry, outputs, variables> result;
     for (int row = 0; row < outputs; ++row) {
         for (int column = 0; column < variables; ++column) {
-            for (int i = 0; i < Entry::size(); ++i) {
-                auto alpha = Entry::multiIndex(i);
-                ++alpha[column];
-                Real coefficient = values[row].coefficient(alpha);
-                if constexpr (storage == AutoExpandStorage::Taylor) {
-                    coefficient *= Real(alpha[column]);
-                }
-                result(row, column)[i] = coefficient;
-            }
+            result(row, column) = detail::axisDerivative(values[row], column);
         }
     }
     return result;

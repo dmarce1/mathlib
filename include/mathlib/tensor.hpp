@@ -8,6 +8,7 @@
 #include <type_traits>
 
 #include <mathlib/matrix.hpp>
+#include <mathlib/tensor/autodiff.hpp>
 #include <mathlib/tensor/core.hpp>
 
 namespace mathlib {
@@ -57,6 +58,27 @@ auto inverse(Tensor<S, D, Shape, Symmetry> const &input, MatrixOptions<S> const 
         std::fill(result.begin(), result.end(), std::numeric_limits<S>::quiet_NaN());
     }
     return result;
+}
+
+/// Use the existing coefficient-wise matrix solve for an AutoExpand field.
+template <class S, int D, auto Shape, class Symmetry>
+    requires(tensor_detail::rankOf(Shape) == 2 && detail::ExplicitDualSystem<Matrix<S, D>, S, S>)
+auto inverse(Tensor<S, D, Shape, Symmetry> const &input,
+    MatrixOptions<typename S::ValueType> const &options = {}) {
+    using Result = tensor_detail::Inverse<S, D, Shape, Symmetry>;
+    if constexpr (tensor_detail::fullSymmetric<D, Symmetry>()) {
+        auto const matrix = inverse(SymmetricMatrix<S, D>(input), options);
+        Result result;
+        auto next = result.begin();
+        for (int row = 0; row < D; ++row) {
+            for (int col = row; col < D; ++col) {
+                *next++ = matrix(row, col);
+            }
+        }
+        return result;
+    } else {
+        return Result(inverse(Matrix<S, D>(input), options));
+    }
 }
 
 }    // namespace mathlib

@@ -11,7 +11,7 @@ and tensor. Mathlib is distributed under the [Boost Software License 1.0](LICENS
 | --- | --- | --- |
 | Debug expectations | Value-returning sign and inclusive-range checks with file/line diagnostics; disabled by `NDEBUG` | [Debug expectations](docs/debug.md) |
 | Algebra | Fixed vectors; dense rectangular, symmetric and diagonal matrices; products, norms, determinant, inverse, pivoted solves; small real eigensystems with complex spectra | [Algebra](docs/algebra.md) |
-| Tensors | Cartesian and variance-checked Einstein notation, compact symmetries, Riemann and Weyl tensors, rank-two inverses and matrix/vector conversions | [Tensors](docs/tensor.md) |
+| Tensors | Cartesian and variance-checked Einstein notation, compact symmetries, Riemann and Weyl tensors, rank-two inverses, matrix/vector conversions and coordinate derivatives | [Tensors](docs/tensor.md) · [Interactive AD tutorial](docs/tensor_autodiff.html) |
 | Combinatorics | Checked factorials, binomial/multinomial coefficients, powers, multi-index enumeration and rank/unrank | [Combinatorics](docs/combinatorics.md) |
 | FMM kernel generator | Cartesian particle and translation kernels, periodic Ewald operators, and directional plane-wave M2L for the free-space Laplace kernel | [Generating FMM kernels](docs/fmm.md) |
 | Automatic differentiation | Euler's arbitrary-order multivariate `AutoExpand`; total/tensor degree; raw derivatives/Taylor coefficients; multiple outputs; elementary functions; polynomial evaluation, translation, differentiation and conversion | [AD](docs/autodiff.md) |

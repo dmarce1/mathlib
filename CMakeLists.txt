@@ -38,7 +38,7 @@ if(MATHLIB_BUILD_TESTS)
             physics/electron_positron adaptive_hermite physics/electron_positron_table
             physics/timmes_helmholtz physics/electron_positron_cold_bridge physics/periodic_table
             tensor/expressions tensor/symmetry tensor/curvature tensor/variance tensor/algebra
-            tensor/symbols)
+            tensor/symbols tensor/autodiff)
     if(MATHLIB_ENABLE_MPFR)
         list(APPEND test_sources mpfr_float)
     endif()
